@@ -2660,6 +2660,12 @@ function expandSec(page,sec){
   if(collapsedSecs.includes(page+'-'+sec)){b.style.maxHeight='0px';tog?.classList.remove('open');}
   else if(b.style.maxHeight!=='0px'){b.style.maxHeight=b.scrollHeight+400+'px';tog?.classList.add('open');}
 }
+function fmt(n){return '$'+Math.round(n).toLocaleString('zh-TW');}
+function deepCopy(o){return JSON.parse(JSON.stringify(o));}
+function showToast(msg,type=''){
+  const t=document.getElementById('toast');t.textContent=msg;t.className='toast'+(type?' '+type:'');t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2400);
+}
 
 // ══════════ PRINT ══════════
 // 從已儲存的 row 資料重算小計（避免舊資料 sub 是 NaN）
