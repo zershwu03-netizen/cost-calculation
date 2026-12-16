@@ -465,6 +465,8 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
     <div style="display:flex;align-items:center;gap:8px;">
       <div id="recCount" class="hdr-badge" style="background:rgba(124,58,237,.08);border:1px solid rgba(124,58,237,.2);color:var(--purple);">0 筆</div>
       <button class="rec-btn" onclick="exportBackup()" title="下載全部紀錄與單價 JSON 備份">⬇ 備份</button>
+      <button class="rec-btn" onclick="document.getElementById('importFile').click()" title="從備份 JSON 匯入還原">⬆ 匯入</button>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none;" onchange="importBackup(this)" />
       <div class="sync-badge state-idle" id="syncBadge" onclick="fbSync()"><div class="sd"></div><span id="syncTxt">本地模式</span></div>
     </div>
   </div>
@@ -2894,6 +2896,54 @@ function exportBackup(){
   const d=new Date();const pad=n=>String(n).padStart(2,'0');
   a.href=url;a.download=`機具成本備份_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.json`;a.click();
   URL.revokeObjectURL(url);showToast('✅ 已下載備份 JSON','ok');
+}
+
+function importBackup(input){
+  const file=input.files&&input.files[0];
+  input.value='';
+  if(!file) return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    let data;
+    try{ data=JSON.parse(reader.result); }
+    catch(e){ showToast('❌ 不是有效的 JSON 備份檔','err'); return; }
+    const impRecs=Array.isArray(data.records)?data.records.filter(r=>r&&r.id&&r.rows):null;
+    if(!impRecs){ showToast('❌ 備份檔裡沒有紀錄資料','err'); return; }
+    const existIds=new Set(records.map(r=>r.id));
+    const nNew=impRecs.filter(r=>!existIds.has(r.id)).length;
+    const nUpd=impRecs.length-nNew;
+    const when=data.exportedAt?new Date(data.exportedAt).toLocaleString('zh-TW',{hour12:false}):'未知時間';
+    const parts=[`備份時間：${when}`,`紀錄 ${impRecs.length} 筆（新增 ${nNew} 筆、覆蓋現有 ${nUpd} 筆）`];
+    if(data.priceDB) parts.push('單價資料會以備份版本取代目前的');
+    if(Array.isArray(data.templates)) parts.push(`範本 ${data.templates.length} 個會以備份版本取代目前的`);
+    parts.push('目前有、備份裡沒有的紀錄會保留，不會被刪掉。');
+    if(!confirm('匯入備份？\n\n'+parts.join('\n'))) return;
+
+    const byId=new Map(records.map(r=>[r.id,r]));
+    impRecs.forEach(r=>byId.set(r.id,r));
+    records=[...byId.values()].sort((a,b)=>b.id-a.id);
+    try{ localStorage.setItem(REC_KEY,JSON.stringify(records)); }catch(e){}
+    impRecs.forEach(r=>fbSaveRecord(r));
+
+    if(data.priceDB&&typeof data.priceDB==='object'){
+      priceDB=data.priceDB;
+      try{ localStorage.setItem(STORAGE_KEY,JSON.stringify(priceDB));localStorage.setItem('settings_updatedAt',Date.now()); }catch(e){}
+      loadCostDB(); refreshRowPricesFromDB(costRows); renderCostAll(); renderDbAll();
+    }
+    if(Array.isArray(data.templates)){
+      templates=data.templates;
+      try{ localStorage.setItem(TPL_KEY,JSON.stringify(templates)); }catch(e){}
+    }
+    if(Array.isArray(data.deletedDefaults)){
+      deletedDefaults=data.deletedDefaults;
+      try{ localStorage.setItem('deleted_defaults_v1',JSON.stringify(deletedDefaults)); }catch(e){}
+    }
+    fbSaveSettings();
+    migrateTaxV2(true);
+    renderRecords(); recalc();
+    showToast(`✅ 已匯入 ${impRecs.length} 筆紀錄（新增 ${nNew}、覆蓋 ${nUpd}）`,'ok');
+  };
+  reader.readAsText(file);
 }
 
 // ══════════ TAB & LAYOUT ══════════
