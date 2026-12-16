@@ -464,6 +464,7 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
     <div class="hdr-l"><div class="sub">成本資料庫</div><div class="main mr">歷史紀錄</div></div>
     <div style="display:flex;align-items:center;gap:8px;">
       <div id="recCount" class="hdr-badge" style="background:rgba(124,58,237,.08);border:1px solid rgba(124,58,237,.2);color:var(--purple);">0 筆</div>
+      <button class="rec-btn" onclick="toggleMonthly()" title="每月成本、加班占比、單位成本、預估偏差、毛利">📊 月彙總</button>
       <button class="rec-btn" onclick="exportBackup()" title="下載全部紀錄與單價 JSON 備份">⬇ 備份</button>
       <button class="rec-btn" onclick="document.getElementById('importFile').click()" title="從備份 JSON 匯入還原">⬆ 匯入</button>
       <input type="file" id="importFile" accept=".json,application/json" style="display:none;" onchange="importBackup(this)" />
@@ -483,6 +484,7 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
     <button class="filter-chip" onclick="setFilter('estimate',this)">📋 待結算</button>
   </div>
   <div class="rec-summary" id="recSummary"></div>
+  <div id="monthlyPanel" style="display:none;margin:0 14px 10px;"></div>
   <div id="recEmpty" style="margin:40px 20px;text-align:center;color:var(--t3);">
     <div style="font-size:44px;margin-bottom:14px;">🗂️</div>
     <div style="font-size:14px;font-weight:700;color:var(--t2);">尚無紀錄</div>
@@ -548,9 +550,9 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
         </div>
       </div>
     </div>
-    <!-- Row 3: 料別 only -->
-    <div style="border-bottom:none;">
-      <div class="info-cell" style="border-bottom:none;border-right:none;">
+    <!-- Row 3: 料別 | 面積/厚度 -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--border);">
+      <div class="info-cell" style="border-bottom:none;border-right:1px solid var(--border);">
         <div class="info-lbl">料別</div>
         <select id="infoMaterial" class="info-field" style="width:100%;max-width:260px;">
           <option>再生3/8"</option><option>再生3/4"</option>
@@ -558,6 +560,24 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
           <option>改三3/4"</option><option>改三1"</option>
           <option value="__custom__">＋ 新增料別…</option>
         </select>
+      </div>
+      <div class="info-cell" style="border-bottom:none;">
+        <div class="info-lbl">面積 m² ／ 厚度 cm（算噸數與單位成本）</div>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:2px;">
+          <input id="infoArea" type="number" min="0" placeholder="面積" class="info-field" style="width:96px;" oninput="recalc()" />
+          <span style="color:var(--t3);">×</span>
+          <input id="infoThick" type="number" min="0" step="0.5" value="5" class="info-field" style="width:58px;" oninput="recalc()" />
+          <button class="dn-btn" onclick="setThick(5)">5</button>
+          <button class="dn-btn" onclick="setThick(10)">10</button>
+          <button class="dn-btn" onclick="setThick(20)">20</button>
+        </div>
+      </div>
+    </div>
+    <!-- Row 4: 請款金額 -->
+    <div style="border-bottom:none;">
+      <div class="info-cell" style="border-bottom:none;">
+        <div class="info-lbl">請款金額（跟公所請款的價格，算毛利；還沒請款先留空）</div>
+        <input id="infoClaim" type="number" min="0" placeholder="例：1050000" class="info-field" style="width:180px;" oninput="recalc()" />
       </div>
     </div>
   </div>
@@ -634,7 +654,9 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
     <div class="total-row mid"><div class="total-lbl">機具含稅<span style="font-size:12px;color:var(--t3);font-weight:500;">（機具小計 × 1.05）</span></div><span class="total-amt" id="tot-mach-tax">$0</span></div>
     <div class="total-row mid"><div class="total-lbl">不加稅工項<span style="font-size:12px;color:var(--t3);font-weight:500;">（便當＋瀝青／冷拌／廢方／水泥／標線／額外開銷）</span></div><span class="total-amt" id="tot-other">$0</span></div>
     <div class="total-row grand-row"><div class="total-lbl">💰 總計<span style="font-size:12px;color:var(--t3);font-weight:500;">（機具含稅 ＋ 不加稅工項）</span></div><span class="total-amt" id="tot-grand">$0</span></div>
-    <div style="padding:8px 16px;font-size:12px;color:var(--t3);">機具加 5% 稅；便當、瀝青／冷拌／廢方／水泥／標線、額外開銷不加稅。</div>
+    <div class="total-row sub" id="unit-cost-row" style="display:none;"><div class="total-lbl">單位成本<span style="font-size:12px;color:var(--t3);font-weight:500;" id="unit-cost-note"></span></div><span class="total-amt" id="unit-cost"></span></div>
+    <div class="total-row sub" id="margin-row" style="display:none;"><div class="total-lbl">毛利<span style="font-size:12px;color:var(--t3);font-weight:500;">（請款 － 總計）</span></div><span class="total-amt" id="margin-amt"></span></div>
+    <div style="padding:8px 16px;font-size:12px;color:var(--t3);">機具加 5% 稅；便當、瀝青／冷拌／廢方／水泥／標線、額外開銷不加稅。噸數＝面積×2.3×厚度。</div>
   </div>
   <div class="cost-bar">
     <button class="cb-btn warn" onclick="resetCost()">↺ 重設</button>
@@ -1978,6 +2000,7 @@ function storedTotals(rec){
     sum('其餘',isNoTaxRow),
     benDang);
 }
+function setThick(v){document.getElementById('infoThick').value=v;recalc();}
 function recalc(){
   const t=calcTotals();
   SECS.forEach(k=>{document.getElementById('csub-'+k).textContent=fmt(t.sec[k]);});
@@ -1990,6 +2013,31 @@ function recalc(){
   setT('tot-other',fmt(t.other));
   setT('tot-grand',fmt(t.grand));
   const hg=document.getElementById('hdr-grand'); if(hg) hg.textContent=fmt(t.grand);
+  // 單位成本與毛利
+  const area=parseFloat(document.getElementById('infoArea')?.value)||0;
+  const thick=parseFloat(document.getElementById('infoThick')?.value)||5;
+  const claim=parseFloat(document.getElementById('infoClaim')?.value)||0;
+  const ucRow=document.getElementById('unit-cost-row');
+  if(ucRow){
+    if(area>0){
+      const tons=area*2.3*(thick/100);
+      const asphQty=costRows['其餘'].filter(r=>r.type==='asphalt'||r.type==='coldmix').reduce((a,r)=>a+(r.qty||0),0);
+      const diffNote=asphQty>0&&Math.abs(asphQty-tons)/tons>0.02?`，瀝青填 ${asphQty}T 差 ${asphQty>tons?'+':''}${(asphQty-tons).toFixed(1)}T`:'';
+      ucRow.style.display='';
+      document.getElementById('unit-cost-note').textContent=`（${area}m²×2.3×${thick}cm＝${tons.toFixed(1)}T${diffNote}）`;
+      document.getElementById('unit-cost').textContent=`${fmt(t.grand/area)}/m² · ${fmt(t.grand/tons)}/T`;
+    } else ucRow.style.display='none';
+  }
+  const mRow=document.getElementById('margin-row');
+  if(mRow){
+    if(claim>0){
+      const m=claim-t.grand, pct=(m/claim*100).toFixed(1);
+      mRow.style.display='';
+      const el=document.getElementById('margin-amt');
+      el.textContent=`${m<0?'-':''}${fmt(Math.abs(m))}（${pct}%）`;
+      el.style.color=m>=0?'#059669':'#dc2626';
+    } else mRow.style.display='none';
+  }
   if(typeof renderDiffPanel==='function') renderDiffPanel();
   saveDraft();
 }
@@ -2002,6 +2050,9 @@ function resetCost(){
   document.getElementById('spnote-里長').value='';
   document.getElementById('infoCase').value='';
   document.getElementById('infoWorkarea').value='';
+  document.getElementById('infoArea').value='';
+  document.getElementById('infoThick').value=5;
+  document.getElementById('infoClaim').value='';
   setTodayDate(); recalc(); saveDraft();
   showToast('已重設');
 }
@@ -2057,6 +2108,9 @@ function getInfoSnapshot(){
     工區:document.getElementById('infoWorkarea')?.value.trim()||'',
     日夜:dayNight,
     料別:document.getElementById('infoMaterial')?.value||'',
+    面積:parseFloat(document.getElementById('infoArea')?.value)||0,
+    厚度:parseFloat(document.getElementById('infoThick')?.value)||5,
+    請款:parseFloat(document.getElementById('infoClaim')?.value)||0,
   };
 }
 function editInfo(el){ el.focus&&el.focus(); }
@@ -2451,6 +2505,50 @@ function phaseBadgeHtml(rec){
   }
   return '';
 }
+function overtimeCost(rec){
+  let ot=0;
+  SECS.forEach(sec=>(rec.rows?.[sec]||[]).forEach(r=>{
+    const price=r.noShift?(r.priceDay||0):(r.shift==='夜'?(r.priceNight||r.priceDay||0):(r.priceDay||0));
+    if(r.type==='cement') ot+=r.overtimeFixed||0;
+    else if(r.type==='worker') ot+=r.overtime>0?(r.qty||0)*(price/8)*r.overtime:0;
+    else if(r.type==='oilcar') ot+=r.overtime>0?(price/8)*r.overtime:0;
+    else if(!r.noShift&&!isNoTaxRow(r)) ot+=r.overtime>0?(r.qty||0)*(price/8)*r.overtime:0;
+  }));
+  return ot;
+}
+function toggleMonthly(){
+  const el=document.getElementById('monthlyPanel');
+  if(el.style.display!=='none'){ el.style.display='none'; return; }
+  const byMonth={};
+  records.forEach(rec=>{
+    const m=(rec.日期||'').match(/^(\d+)\/(\d+)\//);
+    const key=m?`${m[1]}/${m[2].padStart(2,'0')}`:'未填日期';
+    const g=byMonth[key]=byMonth[key]||{n:0,total:0,ot:0,area:0,areaCost:0,devs:[],claim:0,margin:0};
+    const grand=safeGrand(rec);
+    g.n++; g.total+=grand; g.ot+=overtimeCost(rec);
+    if(rec.面積>0){ g.area+=rec.面積; g.areaCost+=grand; }
+    if(rec.phase==='actual'&&rec.estimate&&rec.estimate.grand) g.devs.push((grand-rec.estimate.grand)/rec.estimate.grand*100);
+    if(rec.請款>0){ g.claim+=rec.請款; g.margin+=rec.請款-grand; }
+  });
+  const keys=Object.keys(byMonth).sort().reverse();
+  const th='style="padding:7px 10px;text-align:right;font-size:12px;color:var(--t2);border-bottom:1px solid var(--border);"';
+  const td='style="padding:7px 10px;text-align:right;font-size:13px;border-bottom:1px solid var(--border);"';
+  el.innerHTML=`<div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow-x:auto;">
+    <table style="width:100%;border-collapse:collapse;white-space:nowrap;">
+    <tr><th ${th} style="padding:7px 10px;text-align:left;font-size:12px;color:var(--t2);border-bottom:1px solid var(--border);">月份</th><th ${th}>筆數</th><th ${th}>總成本</th><th ${th}>加班占比</th><th ${th}>平均單位成本</th><th ${th}>預估偏差</th><th ${th}>毛利</th></tr>
+    ${keys.map(k=>{const g=byMonth[k];return `<tr>
+      <td ${td} style="padding:7px 10px;text-align:left;font-size:13px;font-weight:700;border-bottom:1px solid var(--border);">${k}</td>
+      <td ${td}>${g.n}</td><td ${td}>${fmt(g.total)}</td>
+      <td ${td}>${g.total?(g.ot/g.total*100).toFixed(1)+'%':'—'}</td>
+      <td ${td}>${g.area?fmt(g.areaCost/g.area)+'/m²':'—'}</td>
+      <td ${td}>${g.devs.length?(g.devs.reduce((a,b)=>a+b,0)/g.devs.length>=0?'+':'')+(g.devs.reduce((a,b)=>a+b,0)/g.devs.length).toFixed(1)+'%（'+g.devs.length+'筆）':'—'}</td>
+      <td ${td}>${g.claim?`<span style="color:${g.margin>=0?'#059669':'#dc2626'};font-weight:700;">${fmt(g.margin)}（${(g.margin/g.claim*100).toFixed(1)}%）</span>`:'—'}</td>
+    </tr>`;}).join('')}
+    </table>
+    <div style="padding:8px 10px;font-size:12px;color:var(--t3);">單位成本只算有填面積的紀錄；預估偏差只算已結算的；毛利只算有填請款的。</div>
+  </div>`;
+  el.style.display='';
+}
 function renderRecords(){
   const list=document.getElementById('recList'),empty=document.getElementById('recEmpty'),actions=document.getElementById('recActions');
   const esc=v=>String(v).replace(/"/g,'&quot;');
@@ -2523,7 +2621,7 @@ function renderRecords(){
         <div class="rec-group-body" style="max-height:0;overflow:hidden;transition:max-height .35s ease;">
           ${[...recs].sort((a,b)=>{const da=rocToDate(a.日期),db=rocToDate(b.日期);if(!da&&!db)return 0;if(!da)return 1;if(!db)return -1;return da-db;}).map((rec,dayIdx)=>{
             const dc='';
-            const _t=recAsphaltTons(rec);const rmeta=[rec.日期,rec.星期,rec.日夜?rec.日夜+'班':'',rec.料別,_t>0?'瀝青'+_t+'T':''].filter(Boolean).join(' / ');
+            const _t=recAsphaltTons(rec);const _uc=rec.面積>0?fmt(safeGrand(rec)/rec.面積)+'/m²':'';const _mg=rec.請款>0?'毛利 '+((rec.請款-safeGrand(rec))/rec.請款*100).toFixed(1)+'%':'';const rmeta=[rec.日期,rec.星期,rec.日夜?rec.日夜+'班':'',rec.料別,_t>0?'瀝青'+_t+'T':'',_uc,_mg].filter(Boolean).join(' / ');
             const upd=rec.updatedAt?`<span style="font-size:11px;opacity:.5;"> · 更新 ${rec.updatedAt}</span>`:'';
             return `
               <div class="rec-sub-card ${dc}">
@@ -2621,6 +2719,9 @@ function openRecEdit(id){
   editingRecId=id;
   document.getElementById('infoCase').value=rec.派案||'';
   document.getElementById('infoWorkarea').value=rec.工區||'';
+  document.getElementById('infoArea').value=rec.面積||'';
+  document.getElementById('infoThick').value=rec.厚度||5;
+  document.getElementById('infoClaim').value=rec.請款||'';
   const dateEl=document.getElementById('infoDate');if(dateEl){dateEl.value=rec.日期||'';onDateInput();}
   setDayNight(rec.日夜||'日');
   const matSel=document.getElementById('infoMaterial');
@@ -3356,6 +3457,9 @@ function restoreDraft(){
   const info=d.info||{};
   document.getElementById('infoCase').value=info.派案||'';
   document.getElementById('infoWorkarea').value=info.工區||'';
+  document.getElementById('infoArea').value=info.面積||'';
+  document.getElementById('infoThick').value=info.厚度||5;
+  document.getElementById('infoClaim').value=info.請款||'';
   const dateEl=document.getElementById('infoDate'); dateEl.value=info.日期||''; onDateInput();
   dayNight=info.日夜||d.dayNight||'日';
   document.getElementById('btn-日').classList.toggle('active',dayNight==='日');
