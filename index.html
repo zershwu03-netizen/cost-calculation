@@ -191,6 +191,10 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
 .grand-row{background:rgba(224,123,0,.05);}
 .grand-row .total-lbl{font-size:16px;font-weight:900;color:var(--text);}
 .grand-row .total-amt{font-size:22px;}
+.total-row.sub{padding:7px 16px;}
+.total-row.sub .total-lbl{font-size:13px;font-weight:500;color:var(--t3);padding-left:14px;}
+.total-row.sub .total-amt{font-size:14px;color:var(--t2);}
+.total-row.mid .total-lbl{color:var(--text);font-weight:900;}
 
 /* COST BAR */
 .cost-bar{display:flex;gap:8px;padding:0 10px 10px;}
@@ -390,6 +394,28 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
 .stats-item-r{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:var(--blue);}
 .stats-empty{padding:30px;text-align:center;color:var(--t3);font-size:13px;}
 
+
+/* 派案狀態：已完工 / 已退保固 */
+.rec-group.status-done{border-color:#059669;}
+.rec-group.status-done .rec-group-hdr{background:rgba(5,150,105,.08);}
+.rec-group.status-done .rec-group-title{color:#059669;}
+.rec-group.status-warranty{border-color:#9ca3af;opacity:.82;}
+.rec-group.status-warranty .rec-group-hdr{background:rgba(107,114,128,.10);}
+.rec-group.status-warranty .rec-group-title{color:#6b7280;}
+.status-badge{display:inline-block;font-size:11px;font-weight:800;border-radius:20px;padding:2px 8px;margin-left:8px;vertical-align:2px;}
+.status-badge.done{background:rgba(5,150,105,.14);color:#059669;}
+.status-badge.warranty{background:rgba(107,114,128,.18);color:#4b5563;}
+.rec-section-hdr{margin:18px 10px 4px;padding:11px 14px;border-radius:12px;cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:900;}
+.rec-section-hdr.done{background:rgba(5,150,105,.10);color:#059669;border:1.5px solid rgba(5,150,105,.35);}
+.rec-section-hdr.warranty{background:rgba(107,114,128,.12);color:#4b5563;border:1.5px solid rgba(107,114,128,.4);}
+.edit-banner-save{background:var(--accent) !important;border-color:var(--accent) !important;color:#fff !important;}
+
+.drag-handle{cursor:grab;color:var(--t3);font-size:16px;line-height:1;padding:4px 2px;flex-shrink:0;user-select:none;align-self:center;}
+.drag-handle:active{cursor:grabbing;}
+.rec-group.dragging{opacity:.4;}
+.rec-group.drop-before{box-shadow:0 -3px 0 0 var(--accent);}
+.rec-group.drop-after{box-shadow:0 3px 0 0 var(--accent);}
+
 /* ══ DESKTOP (電腦操作為主) ══ */
 .info-input{font-family:'Noto Sans TC',sans-serif;font-size:15px;font-weight:700;color:var(--text);background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:7px 10px;outline:none;width:100%;}
 .info-input:focus{border-color:var(--blue);background:#fff;}
@@ -583,10 +609,16 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
   </div>
 
   <div class="totals-card">
-    <div class="total-row"><div class="total-lbl">機具＋便當小計</div><span class="total-amt" id="tot-mach">$0</span></div>
-    <div class="total-row"><div class="total-lbl">機具含稅 (+5%)</div><span class="total-amt" id="tot-mach-tax">$0</span></div>
+    <div class="total-row sub"><div class="total-lbl">前置</div><span class="total-amt" id="tot-sec-前置">$0</span></div>
+    <div class="total-row sub"><div class="total-lbl">刨除</div><span class="total-amt" id="tot-sec-刨除">$0</span></div>
+    <div class="total-row sub"><div class="total-lbl">鋪設</div><span class="total-amt" id="tot-sec-鋪設">$0</span></div>
+    <div class="total-row sub"><div class="total-lbl">便當</div><span class="total-amt" id="tot-bendang">$0</span></div>
+    <div class="total-row mid"><div class="total-lbl">機具＋便當小計</div><span class="total-amt" id="tot-mach">$0</span></div>
+    <div class="total-row sub"><div class="total-lbl">稅額 5%</div><span class="total-amt" id="tot-tax">$0</span></div>
+    <div class="total-row mid"><div class="total-lbl">機具含稅</div><span class="total-amt" id="tot-mach-tax">$0</span></div>
+    <div class="total-row mid"><div class="total-lbl">其餘工項（瀝青／冷拌／廢方／水泥／標線）</div><span class="total-amt" id="tot-other">$0</span></div>
     <div class="total-row grand-row"><div class="total-lbl">💰 總計</div><span class="total-amt" id="tot-grand">$0</span></div>
-    <div style="padding:8px 16px;font-size:12px;color:var(--t3);">總計 ＝（前置＋刨除＋鋪設＋便當）× 1.05 ＋ 其餘工項；「其餘」區小計含便當</div>
+    <div style="padding:8px 16px;font-size:12px;color:var(--t3);">總計 ＝ 機具含稅 ＋ 其餘工項。便當列在「其餘」區填寫，但計入機具小計一起加稅，不會重複計算。</div>
   </div>
   <div class="cost-bar">
     <button class="cb-btn warn" onclick="resetCost()">↺ 重設</button>
@@ -787,6 +819,7 @@ async function fbSaveSettings(){
       priceDB: JSON.stringify(priceDB),
       templates: JSON.stringify(templates),
       deletedDefaults: JSON.stringify(deletedDefaults),
+      caseOrder: JSON.stringify(caseOrder),
       updatedAt: Date.now()
     });
   } catch(e){}
@@ -816,6 +849,11 @@ async function fbLoadSettings(){
     if(data.deletedDefaults){
       deletedDefaults = JSON.parse(data.deletedDefaults);
       localStorage.setItem('deleted_defaults_v1', data.deletedDefaults);
+    }
+    if(data.caseOrder){
+      caseOrder = JSON.parse(data.caseOrder);
+      localStorage.setItem('cost_case_order', data.caseOrder);
+      renderRecords();
     }
   } catch(e){}
 }
@@ -1891,10 +1929,15 @@ function calcTotals(){
 }
 function recalc(){
   const t=calcTotals();
-  SECS.forEach(k=>{document.getElementById('csub-'+k).textContent=fmt(k==='其餘'?t.sec[k]+t.benDang:t.sec[k]);});
-  document.getElementById('tot-mach').textContent=fmt(t.mach);
-  document.getElementById('tot-mach-tax').textContent=fmt(t.machTax);
-  document.getElementById('tot-grand').textContent=fmt(t.grand);
+  SECS.forEach(k=>{document.getElementById('csub-'+k).textContent=fmt(t.sec[k]);});
+  ['前置','刨除','鋪設'].forEach(k=>{const el=document.getElementById('tot-sec-'+k);if(el)el.textContent=fmt(t.sec[k]);});
+  const setT=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+  setT('tot-bendang',fmt(t.benDang));
+  setT('tot-mach',fmt(t.mach));
+  setT('tot-tax','+'+fmt(t.mach*0.05));
+  setT('tot-mach-tax',fmt(t.machTax));
+  setT('tot-other',fmt(t.other));
+  setT('tot-grand',fmt(t.grand));
   const hg=document.getElementById('hdr-grand'); if(hg) hg.textContent=fmt(t.grand);
   saveDraft();
 }
@@ -2026,6 +2069,8 @@ function saveRecord(){
   const t=calcTotals();
   const spSnap={便當:{cost:t.benDang,note:document.getElementById('spnote-便當')?.value||''},錄影:{},里長:{note:document.getElementById('spnote-里長')?.value||''}};
   const rec={id:Date.now(),...info,rows:snapshot,sp:spSnap,mach:t.mach,machTax:t.machTax,grand:t.grand,savedAt:new Date().toLocaleString('zh-TW',{hour12:false})};
+  const _sib=records.find(r=>r.派案===info.派案&&r.caseStatus);
+  rec.caseStatus=_sib?_sib.caseStatus:'active'; rec.warrantyDate=_sib?(_sib.warrantyDate||''):'';
   rec.recChecked={};
   SECS.forEach(sec=>rec.rows[sec].forEach((r,i)=>{rec.recChecked[sec+i]=false;}));
   rec.spChecked={便當:false,錄影:false,里長:false};
@@ -2044,8 +2089,19 @@ function saveAsNew(){
   editingRecId=null; hideEditBanner(); saveDraft();
   showToast('已切換為新的一筆，按儲存將建立新紀錄');
 }
+function isEditDirty(){
+  const rec=records.find(r=>r.id===editingRecId); if(!rec) return false;
+  const info=getInfoSnapshot();
+  if(info.派案!==(rec.派案||'')||info.工區!==(rec.工區||'')||info.日期!==(rec.日期||'')||info.日夜!==(rec.日夜||'')) return true;
+  const t=calcTotals();
+  if(Math.round(t.grand)!==Math.round(safeGrand(rec))) return true;
+  if(t.benDang!==(parseFloat(rec.sp?.便當?.cost)||0)) return true;
+  return false;
+}
 function endEdit(){
+  if(editingRecId!==null && isEditDirty() && !confirm('有未儲存的修改，確定結束編輯回歷史紀錄？\n（修改內容會留在成本表，下次打開還在）')) return;
   editingRecId=null; hideEditBanner(); saveDraft();
+  switchTab('rec');
   showToast('已結束編輯');
 }
 
@@ -2227,6 +2283,108 @@ function recAsphaltTons(rec){
   return row?row.qty:0;
 }
 
+// ── 派案自訂排序（拖曳標題列左邊的 ⠿；存本機並跟著 settings 同步雲端）──
+let caseOrder=[];
+try{ caseOrder=JSON.parse(localStorage.getItem('cost_case_order')||'[]'); }catch(e){ caseOrder=[]; }
+function saveCaseOrder(){
+  try{ localStorage.setItem('cost_case_order',JSON.stringify(caseOrder)); }catch(e){}
+  fbSaveSettings();
+}
+function sortGroupsByOrder(groups){
+  return groups.map((g,i)=>[g,i]).sort((a,b)=>{
+    const ia=caseOrder.indexOf(a[0].caseName), ib=caseOrder.indexOf(b[0].caseName);
+    const ka=ia===-1?-1:ia, kb=ib===-1?-1:ib; // 沒排過的新派案先排前面
+    return (ka-kb)||(a[1]-b[1]);
+  }).map(x=>x[0]);
+}
+function applyCaseOrder(sectionCaseNames){
+  const set=new Set(sectionCaseNames);
+  const firstPos=caseOrder.findIndex(n=>set.has(n));
+  const rest=caseOrder.filter(n=>!set.has(n));
+  const insertAt=firstPos===-1?rest.length:Math.min(firstPos,rest.length);
+  caseOrder=[...rest.slice(0,insertAt),...sectionCaseNames,...rest.slice(insertAt)];
+  saveCaseOrder();
+}
+let dragCase=null, dragStatus=null;
+function bindGroupDrag(group,g){
+  group.dataset.case=g.caseName; group.dataset.status=g.status;
+  const handle=group.querySelector('.drag-handle');
+  if(handle){
+    handle.addEventListener('mousedown',()=>{ group.draggable=true; });
+    handle.addEventListener('click',e=>e.stopPropagation());
+  }
+  group.addEventListener('dragstart',e=>{
+    if(searchQuery||filterMode!=='all'){ e.preventDefault(); showToast('搜尋／篩選中不能拖曳排序，請先清除'); return; }
+    dragCase=g.caseName; dragStatus=g.status;
+    group.classList.add('dragging');
+    e.dataTransfer.effectAllowed='move';
+    try{ e.dataTransfer.setData('text/plain',g.caseName); }catch(err){}
+  });
+  group.addEventListener('dragend',()=>{
+    group.classList.remove('dragging'); group.draggable=false; dragCase=null; dragStatus=null;
+    document.querySelectorAll('.rec-group.drop-before,.rec-group.drop-after').forEach(el=>el.classList.remove('drop-before','drop-after'));
+  });
+  group.addEventListener('dragover',e=>{
+    if(!dragCase||dragCase===g.caseName||dragStatus!==g.status) return;
+    e.preventDefault(); e.dataTransfer.dropEffect='move';
+    const rect=group.getBoundingClientRect();
+    const before=(e.clientY-rect.top)<rect.height/2;
+    group.classList.toggle('drop-before',before);
+    group.classList.toggle('drop-after',!before);
+  });
+  group.addEventListener('dragleave',()=>group.classList.remove('drop-before','drop-after'));
+  group.addEventListener('drop',e=>{
+    if(!dragCase||dragCase===g.caseName||dragStatus!==g.status) return;
+    e.preventDefault();
+    const rect=group.getBoundingClientRect();
+    const before=(e.clientY-rect.top)<rect.height/2;
+    const names=[...document.querySelectorAll('.rec-group[data-status="'+g.status+'"]')].map(el=>el.dataset.case);
+    const from=names.indexOf(dragCase);
+    if(from!==-1) names.splice(from,1);
+    let to=names.indexOf(g.caseName);
+    if(!before) to+=1;
+    names.splice(to,0,dragCase);
+    applyCaseOrder(names);
+    renderRecords();
+    showToast('✅ 順序已儲存','ok');
+  });
+}
+
+// ── 派案狀態：active 進行中 / done 已完工 / warranty 已退保固（存在每筆紀錄上，跟著 Firebase 同步）──
+function caseStatusOf(recs){
+  let best=null;
+  recs.forEach(r=>{ if(r.caseStatus && (!best||r.id>best.id)) best=r; });
+  return best?{status:best.caseStatus,warrantyDate:best.warrantyDate||''}:{status:'active',warrantyDate:''};
+}
+function setCaseStatus(caseName,status){
+  let warrantyDate='';
+  if(status==='warranty'){
+    const d=new Date(),pad=n=>String(n).padStart(2,'0');
+    const def=(d.getFullYear()-1911)+'/'+pad(d.getMonth()+1)+'/'+pad(d.getDate());
+    const v=prompt('「'+caseName+'」退保固日期（民國，例 115/12/16）',def);
+    if(v===null) return;
+    warrantyDate=v.trim();
+  }
+  if(status==='done' && !confirm('將「'+caseName+'」標記為已完工？\n會移到下方「已完工派案」區。')) return;
+  if(status==='active' && !confirm('將「'+caseName+'」恢復為進行中？')) return;
+  records.forEach(r=>{
+    if((r.派案||'（未命名）')===caseName){
+      r.caseStatus=status; r.warrantyDate=warrantyDate;
+      fbSaveRecord(r);
+    }
+  });
+  try{ localStorage.setItem(REC_KEY,JSON.stringify(records)); }catch(e){}
+  renderRecords();
+  showToast(status==='done'?'✅ 已標記完工':status==='warranty'?'🗄️ 已退保固':'已恢復進行中','ok');
+}
+let recSectionOpen={done:false,warranty:false};
+try{ Object.assign(recSectionOpen,JSON.parse(localStorage.getItem('cost_rec_sections')||'{}')); }catch(e){}
+function toggleRecSection(key){
+  recSectionOpen[key]=!recSectionOpen[key];
+  try{ localStorage.setItem('cost_rec_sections',JSON.stringify(recSectionOpen)); }catch(e){}
+  renderRecords();
+}
+
 function renderRecords(){
   const list=document.getElementById('recList'),empty=document.getElementById('recEmpty'),actions=document.getElementById('recActions');
   const esc=v=>String(v).replace(/"/g,'&quot;');
@@ -2234,7 +2392,6 @@ function renderRecords(){
   if(cl) cl.innerHTML=[...new Set(records.map(r=>r.派案).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');
   if(wl) wl.innerHTML=[...new Set(records.map(r=>r.工區).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');
   document.getElementById('recCount').textContent=records.length+' 筆';
-  // update storage usage on badge
   const _used=getStorageUsage();const _pct=Math.min(100,(_used/(5*1024*1024)*100)).toFixed(1);
   const _badge=document.getElementById('recCount');
   if(_badge){_badge.title=`儲存空間 ${(_used/1024).toFixed(0)}KB / 5MB（${_pct}%）`;}
@@ -2244,83 +2401,67 @@ function renderRecords(){
   if(!shown.length){list.innerHTML='<div style="padding:30px;text-align:center;color:var(--t3);font-size:13px;">無符合的紀錄</div>';return;}
   list.innerHTML='';
 
-  // 依派案分組
+  // 依派案分組（單筆也用同樣的派案卡片樣式）
   const groupMap={};
   shown.forEach(rec=>{
     const key=rec.派案||'（未命名）';
     if(!groupMap[key]) groupMap[key]=[];
     groupMap[key].push(rec);
   });
+  const groups=Object.entries(groupMap).map(([caseName,recs])=>{
+    const st=caseStatusOf(recs);
+    return {caseName,recs,total:recs.reduce((s2,r)=>s2+safeGrand(r),0),status:st.status,warrantyDate:st.warrantyDate};
+  });
 
-  Object.entries(groupMap).forEach(([caseName,recs])=>{
-    const groupTotal=recs.reduce((s,r)=>s+safeGrand(r),0);
-    const isMulti=recs.length>1;
+  function statusBtns(g){
+    const dc=`data-case="${esc(g.caseName)}"`;
+    const b='class="rec-btn" style="padding:4px 9px;font-size:13px;flex-shrink:0;"';
+    if(g.status==='active') return `
+          <button ${b} ${dc} onclick="event.stopPropagation();setCaseStatus(this.dataset.case,'done')" title="標記已完工">✓ 完工</button>
+          <button ${b} ${dc} onclick="event.stopPropagation();setCaseStatus(this.dataset.case,'warranty')" title="標記已退保固">退保固</button>`;
+    if(g.status==='done') return `
+          <button ${b} ${dc} onclick="event.stopPropagation();setCaseStatus(this.dataset.case,'warranty')" title="標記已退保固">退保固</button>
+          <button ${b} ${dc} onclick="event.stopPropagation();setCaseStatus(this.dataset.case,'active')" title="恢復進行中">↩ 進行中</button>`;
+    return `
+          <button ${b} ${dc} onclick="event.stopPropagation();setCaseStatus(this.dataset.case,'active')" title="恢復進行中">↩ 進行中</button>`;
+  }
 
-    // 單筆派案：直接顯示原本卡片樣式
-    if(!isMulti){
-      const rec=recs[0];
-      const _t=recAsphaltTons(rec);const meta=[rec.日期,rec.星期,rec.日夜?rec.日夜+'班':'',rec.料別,_t>0?'瀝青'+_t+'T':''].filter(Boolean).join(' · ');
-      const upd=rec.updatedAt?`<span style="color:rgba(124,58,237,.5);font-size:11px;"> · 更新 ${rec.updatedAt}</span>`:'';
-      const card=document.createElement('div');card.className='rec-card';
-      card.innerHTML=`
-        <div class="rec-hdr" onclick="toggleRecCard(${rec.id})">
-          <div class="rec-info">
-            <div class="rec-title">${[rec.派案,rec.工區].filter(Boolean).join(' · ')||'（未填）'}</div>
-            <div class="rec-meta">${meta}${upd}</div>
-          </div>
-          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0;margin-left:10px;">
-            <div class="rec-total">${fmt(safeGrand(rec))}</div>
-            <div style="display:flex;gap:5px;">
-              <button class="rec-btn edit" style="padding:4px 8px;" onclick="event.stopPropagation();openRecEdit(${rec.id})">✏️ 編輯</button>
-              <button class="rec-btn" style="padding:4px 8px;" onclick="event.stopPropagation();copyRecord(${rec.id})">📋 複製</button>
-              <button class="rec-btn" style="padding:4px 8px;font-size:14px;" onclick="event.stopPropagation();printRecord(${rec.id})">🖨️</button>
-              <button class="rec-btn del" style="padding:4px 8px;font-size:14px;" onclick="event.stopPropagation();deleteRecord(${rec.id})">🗑️</button>
-            </div>
-          </div>
-          <div class="rec-tog" id="rectog-${rec.id}">▾</div>
-        </div>
-        <div class="rec-body" id="recbody-${rec.id}">
-          ${makeRecCardHtml(rec)}
-          <div class="rec-foot">
-            <div><div style="font-size:11px;color:var(--t3);margin-bottom:2px;">機具含稅 ${fmt(safeGrand(rec)*0.9524)}</div><div class="rec-grand">${fmt(safeGrand(rec))}</div></div>
-            <div class="rec-btns">
-              <button class="rec-btn edit" onclick="openRecEdit(${rec.id})">✏️ 編輯</button>
-              <button class="rec-btn" style="background:rgba(37,99,235,.08);border-color:rgba(37,99,235,.2);color:var(--blue);" onclick="copyRecord(${rec.id})">📋 複製</button>
-              <button class="rec-btn exp" onclick="exportRecordExcel(${rec.id})">📊</button>
-              <button class="rec-btn del" onclick="deleteRecord(${rec.id})">🗑️</button>
-            </div>
-          </div>
-        </div>`;
-      list.appendChild(card);
-    } else {
-      // 多筆同派案：群組大卡片
-      const group=document.createElement('div');
-      group.className='rec-group';
-      group.innerHTML=`
+  function groupCard(g){
+    const {caseName,recs}=g;
+    const badge=g.status==='done'?'<span class="status-badge done">✓ 已完工</span>'
+      :g.status==='warranty'?`<span class="status-badge warranty">🗄️ 已退保固${g.warrantyDate?' '+g.warrantyDate:''}</span>`:'';
+    const meta=recs.length===1
+      ? ['1 筆',recs[0].工區,recs[0].日期].filter(Boolean).join(' · ')
+      : recs.length+' 筆';
+    const group=document.createElement('div');
+    group.className='rec-group'+(g.status!=='active'?' status-'+g.status:'');
+    group.innerHTML=`
         <div class="rec-group-hdr" onclick="toggleGroupCard(this)">
+          <span class="drag-handle" title="拖曳排列順序">⠿</span>
           <div class="rec-group-info">
-            <div class="rec-group-title">${caseName}</div>
-            <div class="rec-group-meta">${recs.length} 筆</div>
+            <div class="rec-group-title">${caseName}${badge}</div>
+            <div class="rec-group-meta">${meta}</div>
           </div>
           <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0;margin-left:10px;">
-            <div style="font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:700;color:var(--accent);">${fmt(groupTotal)}</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:700;color:var(--accent);">${fmt(g.total)}</div>
             <div style="font-size:10px;color:var(--t3);">合計</div>
           </div>
-          <button class="rec-btn" style="padding:4px 9px;font-size:13px;margin-left:6px;flex-shrink:0;" onclick="event.stopPropagation();openEditCase('${caseName.replace(/'/g,"\\'")}')">✏️</button>
-          <button class="rec-btn" style="padding:4px 9px;font-size:13px;margin-left:2px;flex-shrink:0;" onclick="event.stopPropagation();openBatchPrint('${caseName.replace(/'/g,"\\'")}')">🖨️ 批次</button>
+          ${statusBtns(g)}
+          <button class="rec-btn" style="padding:4px 9px;font-size:13px;flex-shrink:0;" onclick="event.stopPropagation();openEditCase('${caseName.replace(/'/g,"\\'")}')">✏️</button>
+          <button class="rec-btn" style="padding:4px 9px;font-size:13px;flex-shrink:0;" onclick="event.stopPropagation();openBatchPrint('${caseName.replace(/'/g,"\\'")}')">🖨️ 批次</button>
           <div class="rec-tog" style="margin-top:2px;">▾</div>
         </div>
         <div class="rec-group-body" style="max-height:0;overflow:hidden;transition:max-height .35s ease;">
           ${[...recs].sort((a,b)=>{const da=rocToDate(a.日期),db=rocToDate(b.日期);if(!da&&!db)return 0;if(!da)return 1;if(!db)return -1;return da-db;}).map((rec,dayIdx)=>{
             const dc='dc'+(dayIdx%6);
-            const _t=recAsphaltTons(rec);const meta=[rec.日期,rec.星期,rec.日夜?rec.日夜+'班':'',rec.料別,_t>0?'瀝青'+_t+'T':''].filter(Boolean).join(' / ');
+            const _t=recAsphaltTons(rec);const rmeta=[rec.日期,rec.星期,rec.日夜?rec.日夜+'班':'',rec.料別,_t>0?'瀝青'+_t+'T':''].filter(Boolean).join(' / ');
             const upd=rec.updatedAt?`<span style="font-size:11px;opacity:.5;"> · 更新 ${rec.updatedAt}</span>`:'';
             return `
               <div class="rec-sub-card ${dc}">
                 <div class="rec-hdr" onclick="toggleRecCard(${rec.id})" style="padding:10px 14px 10px 18px;">
                   <div class="rec-info">
                     <div class="rec-title" style="font-size:15px;">${rec.工區||'（未填工區）'}</div>
-                    <div class="rec-meta">${meta}${upd}</div>
+                    <div class="rec-meta">${rmeta}${upd}</div>
                   </div>
                   <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0;margin-left:8px;">
                     <div class="rec-total" style="font-size:15px;">${fmt(safeGrand(rec))}</div>
@@ -2349,11 +2490,24 @@ function renderRecords(){
               </div>`;
           }).join('')}
         </div>`;
-      list.appendChild(group);
-    }
+    bindGroupDrag(group,g);
+    return group;
+  }
+
+  // 進行中直接列；已完工 / 已退保固收到下方分類（預設收合，搜尋時自動展開）
+  sortGroupsByOrder(groups.filter(g=>g.status==='active')).forEach(g=>list.appendChild(groupCard(g)));
+  [['done','✅ 已完工派案'],['warranty','🗄️ 已退保固派案']].forEach(([key,label])=>{
+    const gs=sortGroupsByOrder(groups.filter(g=>g.status===key));
+    if(!gs.length) return;
+    const open=!!searchQuery||recSectionOpen[key];
+    const hdr=document.createElement('div');
+    hdr.className='rec-section-hdr '+key;
+    hdr.innerHTML=`<span>${label}（${gs.length} 案）</span><span>${open?'▾':'▸'}</span>`;
+    hdr.onclick=()=>toggleRecSection(key);
+    list.appendChild(hdr);
+    if(open) gs.forEach(g=>list.appendChild(groupCard(g)));
   });
 }
-
 function toggleGroupCard(hdr){
   const body=hdr.nextElementSibling;
   const tog=hdr.querySelector('.rec-tog');
@@ -2432,7 +2586,7 @@ function showEditBanner(){
   const slot=document.getElementById('editBannerSlot');
   const rec=records.find(r=>r.id===editingRecId);
   const label=rec?[rec.派案,rec.工區,rec.日期].filter(Boolean).join(' · '):'';
-  slot.innerHTML=`<div class="edit-banner"><span class="edit-banner-txt">✏️ 編輯中${label?'：'+label:''}（儲存後可繼續修改、重複儲存）</span><span class="edit-banner-btns"><button class="edit-banner-btn" onclick="saveAsNew()">另存新筆</button><button class="edit-banner-btn" onclick="endEdit()">結束編輯</button></span></div>`;
+  slot.innerHTML=`<div class="edit-banner"><span class="edit-banner-txt">✏️ 編輯中${label?'：'+label:''}（儲存後可繼續修改、重複儲存）</span><span class="edit-banner-btns"><button class="edit-banner-btn edit-banner-save" onclick="saveRecord()">✅ 更新儲存</button><button class="edit-banner-btn" onclick="saveAsNew()">另存新筆</button><button class="edit-banner-btn" onclick="endEdit()">結束編輯</button></span></div>`;
   const bar=document.querySelector('#page-cost .cost-bar');
   if(bar&&!document.getElementById('updateRecBtn')){
     const btn=document.createElement('button');
