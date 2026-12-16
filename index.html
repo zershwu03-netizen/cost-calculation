@@ -576,7 +576,7 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
     <!-- Row 4: 請款金額 -->
     <div style="border-bottom:none;">
       <div class="info-cell" style="border-bottom:none;">
-        <div class="info-lbl">請款金額（跟公所請款的價格，算毛利；還沒請款先留空）</div>
+        <div class="info-lbl">請款金額（整個派案跟公所請款的總額，算派案毛利；還沒請款先留空）</div>
         <input id="infoClaim" type="number" min="0" placeholder="例：1050000" class="info-field" style="width:180px;" oninput="recalc()" />
       </div>
     </div>
@@ -655,7 +655,7 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
     <div class="total-row mid"><div class="total-lbl">不加稅工項<span style="font-size:12px;color:var(--t3);font-weight:500;">（便當＋瀝青／冷拌／廢方／水泥／標線／額外開銷）</span></div><span class="total-amt" id="tot-other">$0</span></div>
     <div class="total-row grand-row"><div class="total-lbl">💰 總計<span style="font-size:12px;color:var(--t3);font-weight:500;">（機具含稅 ＋ 不加稅工項）</span></div><span class="total-amt" id="tot-grand">$0</span></div>
     <div class="total-row sub" id="unit-cost-row" style="display:none;"><div class="total-lbl">單位成本<span style="font-size:12px;color:var(--t3);font-weight:500;" id="unit-cost-note"></span></div><span class="total-amt" id="unit-cost"></span></div>
-    <div class="total-row sub" id="margin-row" style="display:none;"><div class="total-lbl">毛利<span style="font-size:12px;color:var(--t3);font-weight:500;">（請款 － 總計）</span></div><span class="total-amt" id="margin-amt"></span></div>
+    <div class="total-row sub" id="margin-row" style="display:none;"><div class="total-lbl">派案毛利<span style="font-size:12px;color:var(--t3);font-weight:500;" id="margin-note">（請款 － 派案總成本）</span></div><span class="total-amt" id="margin-amt"></span></div>
     <div style="padding:8px 16px;font-size:12px;color:var(--t3);">機具加 5% 稅；便當、瀝青／冷拌／廢方／水泥／標線、額外開銷不加稅。噸數＝面積×2.3×厚度。</div>
   </div>
   <div class="cost-bar">
@@ -2031,8 +2031,12 @@ function recalc(){
   const mRow=document.getElementById('margin-row');
   if(mRow){
     if(claim>0){
-      const m=claim-t.grand, pct=(m/claim*100).toFixed(1);
+      const caseName=document.getElementById('infoCase')?.value.trim()||'';
+      const sibTotal=records.filter(r=>r.派案===caseName&&r.id!==editingRecId).reduce((a,r)=>a+safeGrand(r),0);
+      const caseTotal=sibTotal+t.grand;
+      const m=claim-caseTotal, pct=(m/claim*100).toFixed(1);
       mRow.style.display='';
+      document.getElementById('margin-note').textContent=`（請款 ${fmt(claim)} － 派案總成本 ${fmt(caseTotal)}）`;
       const el=document.getElementById('margin-amt');
       el.textContent=`${m<0?'-':''}${fmt(Math.abs(m))}（${pct}%）`;
       el.style.color=m>=0?'#059669':'#dc2626';
@@ -2177,6 +2181,7 @@ function saveRecord(){
   SECS.forEach(sec=>rec.rows[sec].forEach((r,i)=>{rec.recChecked[sec+i]=false;}));
   rec.spChecked={便當:false,錄影:false,里長:false};
   records.unshift(rec);
+  propagateClaim(info.派案,info.請款||0);
   try{
     localStorage.setItem(REC_KEY,JSON.stringify(records));
     fbSaveRecord(rec);
@@ -2497,6 +2502,26 @@ function toggleRecSection(key){
   renderRecords();
 }
 
+function caseClaim(caseName){
+  const r=records.find(r=>r.派案===caseName&&r.請款>0);
+  return r?r.請款:0;
+}
+function propagateClaim(caseName,amount){
+  let changed=false;
+  records.forEach(r=>{
+    if(r.派案===caseName&&(r.請款||0)!==amount){ r.請款=amount; fbSaveRecord(r); changed=true; }
+  });
+  if(changed){ try{ localStorage.setItem(REC_KEY,JSON.stringify(records)); }catch(e){} }
+}
+function setCaseClaim(caseName){
+  const cur=caseClaim(caseName);
+  const v=prompt(`「${caseName}」整個派案的請款金額（元）：`,cur||'');
+  if(v===null) return;
+  const amount=parseFloat(String(v).replace(/[,，\s]/g,''))||0;
+  propagateClaim(caseName,amount);
+  renderRecords();
+  showToast(amount?`已設定請款 ${fmt(amount)}`:'已清除請款金額','ok');
+}
 function phaseBadgeHtml(rec){
   if(rec.phase==='estimate') return '<span class="phase-badge est">📋 預估</span>';
   if(rec.phase==='actual'&&rec.estimate){
@@ -2528,7 +2553,18 @@ function toggleMonthly(){
     g.n++; g.total+=grand; g.ot+=overtimeCost(rec);
     if(rec.面積>0){ g.area+=rec.面積; g.areaCost+=grand; }
     if(rec.phase==='actual'&&rec.estimate&&rec.estimate.grand) g.devs.push((grand-rec.estimate.grand)/rec.estimate.grand*100);
-    if(rec.請款>0){ g.claim+=rec.請款; g.margin+=rec.請款-grand; }
+  });
+  const byCase={};
+  records.forEach(rec=>{ const k=rec.派案||'（未命名）'; (byCase[k]=byCase[k]||[]).push(rec); });
+  Object.values(byCase).forEach(recs=>{
+    const claim=Math.max(0,...recs.map(r=>r.請款||0));
+    if(!claim) return;
+    const total=recs.reduce((a,r)=>a+safeGrand(r),0);
+    const last=[...recs].sort((a,b)=>(rocToDate(a.日期)||0)-(rocToDate(b.日期)||0)).pop();
+    const m=(last.日期||'').match(/^(\d+)\/(\d+)\//);
+    const key=m?`${m[1]}/${m[2].padStart(2,'0')}`:'未填日期';
+    const g=byMonth[key]=byMonth[key]||{n:0,total:0,ot:0,area:0,areaCost:0,devs:[],claim:0,margin:0};
+    g.claim+=claim; g.margin+=claim-total;
   });
   const keys=Object.keys(byMonth).sort().reverse();
   const th='style="padding:7px 10px;text-align:right;font-size:12px;color:var(--t2);border-bottom:1px solid var(--border);"';
@@ -2545,7 +2581,7 @@ function toggleMonthly(){
       <td ${td}>${g.claim?`<span style="color:${g.margin>=0?'#059669':'#dc2626'};font-weight:700;">${fmt(g.margin)}（${(g.margin/g.claim*100).toFixed(1)}%）</span>`:'—'}</td>
     </tr>`;}).join('')}
     </table>
-    <div style="padding:8px 10px;font-size:12px;color:var(--t3);">單位成本只算有填面積的紀錄；預估偏差只算已結算的；毛利只算有填請款的。</div>
+    <div style="padding:8px 10px;font-size:12px;color:var(--t3);">單位成本只算有填面積的紀錄；預估偏差只算已結算的；毛利以派案為單位，歸到該派案最後一筆的月份。</div>
   </div>`;
   el.style.display='';
 }
@@ -2585,6 +2621,7 @@ function renderRecords(){
       : `<button ${b} ${dc} onclick="event.stopPropagation();setCaseStatus(this.dataset.case,'active')" title="恢復進行中">↩ 進行中</button>`;
     const menuItems=[
       g.status!=='warranty'?`<button ${dc} onclick="setCaseStatus(this.dataset.case,'warranty')">🗄️ 標記已退保固</button>`:'',
+      `<button ${dc} onclick="setCaseClaim(this.dataset.case)">💰 設定請款金額</button>`,
       `<button onclick="openEditCase('${g.caseName.replace(/'/g,"\'")}')">✏️ 修改派案名稱</button>`,
       `<button onclick="openBatchPrint('${g.caseName.replace(/'/g,"\'")}')">🖨️ 批次列印</button>`,
     ].join('');
@@ -2599,9 +2636,11 @@ function renderRecords(){
     const {caseName,recs}=g;
     const badge=g.status==='done'?'<span class="status-badge done">✓ 已完工</span>'
       :g.status==='warranty'?`<span class="status-badge warranty">🗄️ 已退保固${g.warrantyDate?' '+g.warrantyDate:''}</span>`:'';
-    const meta=recs.length===1
+    const _claim=caseClaim(caseName);
+    const _margin=_claim?`請款 ${fmt(_claim)} · 毛利 ${((_claim-g.total)/_claim*100).toFixed(1)}%`:'';
+    const meta=(recs.length===1
       ? ['1 筆',recs[0].工區,recs[0].日期].filter(Boolean).join(' · ')
-      : recs.length+' 筆';
+      : recs.length+' 筆')+(_margin?' · '+_margin:'');
     const group=document.createElement('div');
     group.className='rec-group'+(g.status!=='active'?' status-'+g.status:'');
     group.innerHTML=`
@@ -2621,7 +2660,7 @@ function renderRecords(){
         <div class="rec-group-body" style="max-height:0;overflow:hidden;transition:max-height .35s ease;">
           ${[...recs].sort((a,b)=>{const da=rocToDate(a.日期),db=rocToDate(b.日期);if(!da&&!db)return 0;if(!da)return 1;if(!db)return -1;return da-db;}).map((rec,dayIdx)=>{
             const dc='';
-            const _t=recAsphaltTons(rec);const _uc=rec.面積>0?fmt(safeGrand(rec)/rec.面積)+'/m²':'';const _mg=rec.請款>0?'毛利 '+((rec.請款-safeGrand(rec))/rec.請款*100).toFixed(1)+'%':'';const rmeta=[rec.日期,rec.星期,rec.日夜?rec.日夜+'班':'',rec.料別,_t>0?'瀝青'+_t+'T':'',_uc,_mg].filter(Boolean).join(' / ');
+            const _t=recAsphaltTons(rec);const _uc=rec.面積>0?fmt(safeGrand(rec)/rec.面積)+'/m²':'';const rmeta=[rec.日期,rec.星期,rec.日夜?rec.日夜+'班':'',rec.料別,_t>0?'瀝青'+_t+'T':'',_uc].filter(Boolean).join(' / ');
             const upd=rec.updatedAt?`<span style="font-size:11px;opacity:.5;"> · 更新 ${rec.updatedAt}</span>`:'';
             return `
               <div class="rec-sub-card ${dc}">
@@ -2721,7 +2760,7 @@ function openRecEdit(id){
   document.getElementById('infoWorkarea').value=rec.工區||'';
   document.getElementById('infoArea').value=rec.面積||'';
   document.getElementById('infoThick').value=rec.厚度||5;
-  document.getElementById('infoClaim').value=rec.請款||'';
+  document.getElementById('infoClaim').value=caseClaim(rec.派案)||rec.請款||'';
   const dateEl=document.getElementById('infoDate');if(dateEl){dateEl.value=rec.日期||'';onDateInput();}
   setDayNight(rec.日夜||'日');
   const matSel=document.getElementById('infoMaterial');
@@ -2846,6 +2885,7 @@ function updateRecord(){
   const spSnap={便當:{cost:t.benDang,note:document.getElementById('spnote-便當')?.value||''},錄影:{},里長:{note:document.getElementById('spnote-里長')?.value||''}};
   const oldRec=records[idx];
   records[idx]={...oldRec,...info,rows:snapshot,sp:spSnap,mach:t.mach,machTax:t.machTax,grand:t.grand,updatedAt:new Date().toLocaleString('zh-TW',{hour12:false})};
+  propagateClaim(info.派案,info.請款||0);
   try{ localStorage.setItem(REC_KEY,JSON.stringify(records)); }catch(e){ showToast('⚠️ 儲存失敗','err'); return; }
   fbSaveRecord(records[idx]);
   renderRecords(); showEditBanner(); saveDraft();
