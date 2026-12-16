@@ -389,6 +389,35 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
 .stats-item-l{font-size:13px;font-weight:700;color:var(--text);}
 .stats-item-r{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:var(--blue);}
 .stats-empty{padding:30px;text-align:center;color:var(--t3);font-size:13px;}
+
+/* ══ DESKTOP (電腦操作為主) ══ */
+.info-input{font-family:'Noto Sans TC',sans-serif;font-size:15px;font-weight:700;color:var(--text);background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:7px 10px;outline:none;width:100%;}
+.info-input:focus{border-color:var(--blue);background:#fff;}
+.info-input.accent{color:var(--accent);}
+.hdr-grand{font-family:'JetBrains Mono',monospace;font-size:17px;font-weight:900;color:var(--accent);white-space:nowrap;}
+.hdr-save{background:var(--accent);color:#fff;border:none;border-radius:9px;padding:8px 16px;font-family:'Noto Sans TC',sans-serif;font-size:14px;font-weight:900;cursor:pointer;white-space:nowrap;}
+.hdr-save:active{opacity:.8;}
+.pk-search{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;gap:8px;align-items:center;}
+.pk-search input{flex:1;border:1.5px solid var(--border);border-radius:9px;padding:9px 12px;font-family:'Noto Sans TC',sans-serif;font-size:15px;outline:none;}
+.pk-search input:focus{border-color:var(--blue);}
+.pk-done{flex:1;padding:12px;border-radius:10px;border:none;background:var(--accent);color:#fff;font-family:'Noto Sans TC',sans-serif;font-size:15px;font-weight:900;cursor:pointer;}
+.edit-banner-btns{display:flex;gap:6px;flex-shrink:0;}
+.q-inp-sm{width:52px !important;}
+@media (min-width:900px){
+  .page{max-width:1180px;margin:0 auto;padding-top:56px;padding-bottom:30px;}
+  .tabbar{top:0;bottom:auto;height:56px;border-top:none;border-bottom:1px solid var(--border);box-shadow:0 1px 8px rgba(0,0,0,.08);}
+  .tab{flex-direction:row;gap:8px;font-size:15px;}
+  .tab-label{font-size:15px;}
+  .tab-ind{top:auto;bottom:0;}
+  .hdr{top:56px;}
+  .overlay{align-items:center;justify-content:center;}
+  .picker{width:640px;max-width:94vw;border-radius:18px;max-height:86vh;}
+  .toast{bottom:26px;}
+  .cost-row-main{grid-template-columns:24px minmax(150px,1fr) 104px 64px 92px 110px 32px;}
+  .cost-col-hdrs{grid-template-columns:24px minmax(150px,1fr) 104px 64px 92px 110px 32px;}
+  .db-row{grid-template-columns:minmax(170px,1fr) 150px 150px 32px;}
+  .db-col-hdrs{grid-template-columns:minmax(170px,1fr) 150px 150px 32px;}
+}
 </style>
 </head>
 <body>
@@ -399,6 +428,7 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
     <div class="hdr-l"><div class="sub">成本資料庫</div><div class="main mr">歷史紀錄</div></div>
     <div style="display:flex;align-items:center;gap:8px;">
       <div id="recCount" class="hdr-badge" style="background:rgba(124,58,237,.08);border:1px solid rgba(124,58,237,.2);color:var(--purple);cursor:pointer;" onclick="showStorageInfo()" title="點擊查看儲存空間">0 筆</div>
+      <button class="rec-btn" onclick="exportBackup()" title="下載全部紀錄與單價 JSON 備份">⬇ 備份</button>
       <div class="sync-badge state-idle" id="syncBadge" onclick="fbSync()"><div class="sd"></div><span id="syncTxt">本地模式</span></div>
     </div>
   </div>
@@ -407,6 +437,11 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
     <span class="search-icon">🔍</span>
     <input class="search-inp" id="searchInp" placeholder="搜尋派案、工區、料別…" oninput="onSearch()" />
     <span class="search-clear" id="searchClear" onclick="clearSearch()">✕</span>
+  </div>
+  <div class="filter-row">
+    <button class="filter-chip active" onclick="setFilter('all',this)">全部</button>
+    <button class="filter-chip" onclick="setFilter('日',this)">☀️ 日班</button>
+    <button class="filter-chip" onclick="setFilter('夜',this)">🌙 夜班</button>
   </div>
   <div id="recEmpty" style="margin:40px 20px;text-align:center;color:var(--t3);">
     <div style="font-size:44px;margin-bottom:14px;">🗂️</div>
@@ -423,7 +458,9 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
       <button class="tpl-btn" onclick="openTplPanel()" title="範本">📋 範本</button>
       <div class="main mc" style="font-size:16px;">機具成本表</div>
     </div>
-    <div style="display:flex;align-items:center;gap:8px;">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span class="hdr-grand" id="hdr-grand" title="總計（Ctrl+S 儲存）">$0</span>
+      <button class="hdr-save" id="hdrSaveBtn" onclick="saveRecord()">🗂️ 儲存</button>
       <div id="dbStatusBadge" class="hdr-badge" style="background:rgba(5,150,105,.08);border:1px solid rgba(5,150,105,.2);color:var(--green);">✓ 預設單價</div>
       <div class="sync-badge state-idle" onclick="fbSync()" style="padding:5px 8px;"><div class="sd"></div></div>
     </div>
@@ -448,12 +485,12 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
     <div style="display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--border);">
       <div class="info-cell" style="border-bottom:none;border-right:1px solid var(--border);">
         <div class="info-lbl">派案</div>
-        <div class="info-val accent" data-ph="點此輸入派案" onclick="editInfo(this)"></div>
+        <input class="info-input accent" id="infoCase" placeholder="派案名稱" list="caseList" oninput="saveDraft()" autocomplete="off" /><datalist id="caseList"></datalist>
       </div>
       <div class="info-cell" style="border-bottom:none;">
         <div class="info-lbl">日期</div>
         <div style="display:flex;align-items:center;gap:6px;">
-          <input id="infoDate" type="text" class="info-field" placeholder="114/5/13" oninput="onDateInput()" style="flex:1;min-width:0;" />
+          <input id="infoDate" type="text" class="info-field" placeholder="115/12/16" title="民國日期，例 115/12/16" oninput="onDateInput();saveDraft()" style="flex:1;min-width:0;" />
           <span id="infoWeekday" style="font-size:12px;font-weight:700;color:var(--accent);white-space:nowrap;flex-shrink:0;min-width:28px;text-align:right;"></span>
         </div>
       </div>
@@ -462,7 +499,7 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
     <div style="display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--border);">
       <div class="info-cell" style="border-bottom:none;border-right:1px solid var(--border);">
         <div class="info-lbl">工區</div>
-        <div class="info-val" data-ph="點此輸入工區" onclick="editInfo(this)"></div>
+        <input class="info-input" id="infoWorkarea" placeholder="工區" list="workareaList" oninput="saveDraft()" autocomplete="off" /><datalist id="workareaList"></datalist>
       </div>
       <div class="info-cell" style="border-bottom:none;display:flex;flex-direction:column;justify-content:center;">
         <div class="info-lbl">日／夜</div>
@@ -546,9 +583,10 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
   </div>
 
   <div class="totals-card">
-    <div class="total-row"><div class="total-lbl">機具小計</div><span class="total-amt" id="tot-mach">$0</span></div>
+    <div class="total-row"><div class="total-lbl">機具＋便當小計</div><span class="total-amt" id="tot-mach">$0</span></div>
     <div class="total-row"><div class="total-lbl">機具含稅 (+5%)</div><span class="total-amt" id="tot-mach-tax">$0</span></div>
     <div class="total-row grand-row"><div class="total-lbl">💰 總計</div><span class="total-amt" id="tot-grand">$0</span></div>
+    <div style="padding:8px 16px;font-size:12px;color:var(--t3);">總計 ＝（前置＋刨除＋鋪設＋便當）× 1.05 ＋ 其餘工項；「其餘」區小計含便當</div>
   </div>
   <div class="cost-bar">
     <button class="cb-btn warn" onclick="resetCost()">↺ 重設</button>
@@ -601,7 +639,9 @@ select.info-field{appearance:none;-webkit-appearance:none;background-image:url("
 <div class="overlay" id="overlay" onclick="overlayBg(event)">
   <div class="picker">
     <div class="pk-hdr"><span class="pk-title" id="pkTitle">選擇機具</span><button class="pk-close" onclick="closePicker()">✕</button></div>
+    <div class="pk-search"><span>🔍</span><input id="pkSearch" placeholder="搜尋機具名稱…" oninput="filterPicker()" autocomplete="off" /></div>
     <div class="pk-list" id="pkList"></div>
+    <div style="padding:12px 14px;border-top:1px solid var(--border);"><button class="pk-done" onclick="closePicker()">完成</button></div>
   </div>
 </div>
 
@@ -746,6 +786,7 @@ async function fbSaveSettings(){
     await db_fb.collection('settings').doc(FB_SETTINGS_DOC).set({
       priceDB: JSON.stringify(priceDB),
       templates: JSON.stringify(templates),
+      deletedDefaults: JSON.stringify(deletedDefaults),
       updatedAt: Date.now()
     });
   } catch(e){}
@@ -765,12 +806,16 @@ async function fbLoadSettings(){
         priceDB = remote;
         localStorage.setItem(STORAGE_KEY, data.priceDB);
         localStorage.setItem('settings_updatedAt', remoteTs);
-        loadCostDB(); renderCostAll(); renderDbAll(); updateDbStatusBadge();
+        loadCostDB(); refreshRowPricesFromDB(costRows); renderCostAll(); renderDbAll(); updateDbStatusBadge();
       }
     }
     if(data.templates){
       templates = JSON.parse(data.templates);
       localStorage.setItem(TPL_KEY, data.templates);
+    }
+    if(data.deletedDefaults){
+      deletedDefaults = JSON.parse(data.deletedDefaults);
+      localStorage.setItem('deleted_defaults_v1', data.deletedDefaults);
     }
   } catch(e){}
 }
@@ -827,7 +872,8 @@ function filteredRecords() {
     if(filterMode !== 'all' && r.日夜 !== filterMode) return false;
     if(searchQuery) {
       const q = searchQuery.toLowerCase();
-      const hay = [(r.派案||''),(r.工區||''),(r.料別||''),(r.日期||'')].join(' ').toLowerCase();
+      const items=(typeof SECS!=='undefined'&&r.rows)?SECS.flatMap(sec=>(r.rows[sec]||[]).map(x=>x.name+' '+(x.note||''))).join(' '):'';
+      const hay = [(r.派案||''),(r.工區||''),(r.料別||''),(r.日期||''),items].join(' ').toLowerCase();
       if(!hay.includes(q)) return false;
     }
     return true;
@@ -935,6 +981,7 @@ const DEFAULTS = {
     {name:'鏟裝機',   unit:'台',priceDay:8000, priceNight:10000,fixed:false,hasTruck:true},
     {name:'清掃機',   unit:'台',priceDay:12600,priceNight:15000,fixed:false,hasTruck:true},
     {name:'傾卸車',   unit:'台',priceDay:5500, priceNight:7000, fixed:false},
+    {name:'40.70怪手',unit:'台',priceDay:0,    priceNight:0,    fixed:false,hasTruck:true},
     {name:'水車',     unit:'台',priceDay:6000, priceNight:7500, fixed:false},
   ],
   鋪設:[
@@ -987,14 +1034,17 @@ const DEFAULTS = {
 };
 
 let priceDB={}, dbDirty=false;
+let deletedDefaults=[]; // 使用者刪掉的預設機具，避免重新整理又被補回
 
 function loadPriceDB() {
+  try { deletedDefaults=JSON.parse(localStorage.getItem('deleted_defaults_v1')||'[]'); } catch(e){ deletedDefaults=[]; }
   try { const s=localStorage.getItem(STORAGE_KEY); priceDB=s?JSON.parse(s):deepCopy(DEFAULTS); SECS.forEach(sec=>{if(!priceDB[sec])priceDB[sec]=deepCopy(DEFAULTS[sec]);}); }
   catch(e){priceDB=deepCopy(DEFAULTS);}
 
   // item-level migration: 補上 DEFAULTS 裡有但 priceDB 裡缺少的項目
   SECS.forEach(sec=>{
     (DEFAULTS[sec]||[]).forEach(def=>{
+      if(deletedDefaults.includes(sec+':'+def.name)) return;
       if(!priceDB[sec].find(i=>i.name===def.name)){
         priceDB[sec].push(deepCopy(def));
       }
@@ -1044,26 +1094,7 @@ function loadPriceDB() {
     if(item && !item.type) item.type='oilcar';
   });
 }
-function dbSave() {
-  SECS.forEach(sec=>priceDB[sec].forEach(item=>{
-    const dEl=document.getElementById('dpi-d-'+sec+'-'+item.name);
-    const nEl=document.getElementById('dpi-n-'+sec+'-'+item.name);
-    if(dEl) item.priceDay=parseFloat(dEl.value)||0;
-    if(nEl) item.priceNight=parseFloat(nEl.value)||0;
-    // backward compat: keep price = priceDay
-    item.price = item.priceDay;
-  }));
-  try{
-    const now=Date.now();
-    localStorage.setItem(STORAGE_KEY,JSON.stringify(priceDB));
-    localStorage.setItem('settings_updatedAt',now);
-    setDbDirty(false);loadCostDB();renderCostAll();updateDbStatusBadge();
-    showToast('✅ 已儲存，成本表已套用','ok');
-    fbSaveSettings();
-  }
-  catch(e){showToast('⚠️ 儲存失敗','err');}
-}
-function dbReset(){if(!confirm('確定重設為預設單價？'))return;priceDB=deepCopy(DEFAULTS);renderDbAll();setDbDirty(true);showToast('已重設，請點儲存套用');}
+function dbReset(){if(!confirm('確定重設為預設單價？'))return;deletedDefaults=[];localStorage.removeItem('deleted_defaults_v1');priceDB=deepCopy(DEFAULTS);renderDbAll();setDbDirty(true);showToast('已重設，請點儲存套用');}
 function setDbDirty(v){
   dbDirty=v;const b=document.getElementById('dirtyBadge');
   b.textContent=v?'● 未儲存':'✓ 已儲存';
@@ -1273,10 +1304,13 @@ function dbSave(){
     else if(f==='hd') item.priceHalfDay=v;
     else if(f==='fd') item.priceFullDay=v;
     else if(f==='m2') item.pricePerM2=v;
+    else if(f==='pricePerM3') item.pricePerM3=v;
+    else if(f==='freightPerTruck') item.freightPerTruck=v;
+    else if(f.startsWith('grade-')){const g=f.slice(6);if(!item.grades)item.grades={};if(!item.grades[g])item.grades[g]={};item.grades[g].price=v;}
     item.price=item.priceDay||0;
   });
   // also read truck checkbox states (already live via dbMarkTruckCb)
-  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(priceDB));setDbDirty(false);loadCostDB();renderCostAll();updateDbStatusBadge();showToast('✅ 已儲存，成本表已套用','ok');fbSaveSettings();}
+  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(priceDB));localStorage.setItem('settings_updatedAt',Date.now());setDbDirty(false);loadCostDB();refreshRowPricesFromDB(costRows);renderCostAll();updateDbStatusBadge();showToast('✅ 已儲存，成本表已套用','ok');fbSaveSettings();}
   catch(e){showToast('⚠️ 儲存失敗','err');}
 }
 function dbAddItem(sec){
@@ -1294,13 +1328,26 @@ function dbDelItemBtn(btn){dbDelItem(btn.dataset.sec,btn.dataset.name);}
 function dbDelItem(sec,name){
   const item=priceDB[sec]?.find(i=>i.name===name);
   if(item && ['worker','oilcar','marking','asphalt'].includes(item.type)){showToast('⚠️ 特殊工項不可刪除');return;}
+  if(!confirm('確定刪除單價項目「'+name+'」？'))return;
   const idx=priceDB[sec].findIndex(i=>i.name===name);
-  if(idx!==-1){priceDB[sec].splice(idx,1);document.getElementById('dbrow-'+sec+'-'+name)?.remove();document.getElementById('dcnt-'+sec).textContent=priceDB[sec].length+' 項';setDbDirty(true);}
+  if(idx!==-1){priceDB[sec].splice(idx,1);const dk=sec+':'+name;if(!deletedDefaults.includes(dk))deletedDefaults.push(dk);try{localStorage.setItem('deleted_defaults_v1',JSON.stringify(deletedDefaults));}catch(e){}document.getElementById('dbrow-'+sec+'-'+name)?.remove();document.getElementById('dcnt-'+sec).textContent=priceDB[sec].length+' 項';setDbDirty(true);}
 }
 
 // ══════════ COST TABLE ══════════
 let costDB={},costRows={前置:[],刨除:[],鋪設:[],其餘:[]},uid=1,curSec=null;
 function loadCostDB(){costDB=deepCopy(priceDB);}
+// 把單價管理的新單價套用到已在表上的工項（保留數量/備註/加班等）
+function refreshRowPricesFromDB(rowsObj){
+  SECS.forEach(sec=>{(rowsObj[sec]||[]).forEach(r=>{
+    const it=(priceDB[sec]||[]).find(i=>i.name===r.name); if(!it) return;
+    r.unit=it.unit||r.unit; r.priceDay=it.priceDay||it.price||0; r.priceNight=it.priceNight||it.price||0;
+    r.fixed=it.fixed||false; r.noShift=it.noShift||false; r.type=it.type||r.type||'';
+    r.truckFee=it.truckFee||0; r.priceEmulsion=it.priceEmulsion||0; r.hasTruck=it.hasTruck||false;
+    r.priceHalfDay=it.priceHalfDay||0; r.priceFullDay=it.priceFullDay||0; r.pricePerM2=it.pricePerM2||0;
+    if(it.grades) r.grades=deepCopy(it.grades);
+    r.pricePerM3=it.pricePerM3||0; r.freightPerTruck=it.freightPerTruck||0;
+  });});
+}
 function loadCostDefaults(){
   costRows={前置:[],刨除:[],鋪設:[],其餘:[]};uid=1;
   addCR('前置','堆高機','台',2);addCR('前置','義交','人',15);
@@ -1351,7 +1398,8 @@ function calcRowSub(r){
 
   let sub=0;
   if(r.type==='asphalt'||r.type==='coldmix'){
-    const gp=(r.grades?.[r.asphaltGrade]?.price)||0;
+    const grade=r.type==='coldmix'?(r.coldmixGrade||'發泡'):(r.asphaltGrade||'再生');
+    const gp=(r.grades?.[grade]?.price)||0;
     sub=r.qty*(gp+(r.asphaltFreight||0));
   } else if(r.type==='waste'){
     // m³ × $/m³ + 車數 × 運費/車
@@ -1434,13 +1482,13 @@ function makeCostRow(r){
   const qH= r.type==='marking' ? '' // 標線不顯示數量欄
     : isNumInput
     ?`<input class="q-inp" type="number" value="${r.qty}" min="0" oninput="setQtyDirect(${r.id},this.value)" onclick="this.select()" />`
-    :`<button class="q-btn" onclick="chQty(${r.id},-1)">−</button><span class="q-val" id="qv-${r.id}" onclick="qvClick(${r.id})" style="cursor:pointer;text-decoration:underline dotted var(--border2);">${r.qty}</span><button class="q-btn" onclick="chQty(${r.id},+1)">＋</button>`;
+    :`<button class="q-btn" tabindex="-1" onclick="chQty(${r.id},-1)">−</button><input class="q-inp q-inp-sm" id="qv-${r.id}" type="number" value="${r.qty}" min="0" oninput="setQtyDirect(${r.id},this.value)" onclick="this.select()" /><button class="q-btn" tabindex="-1" onclick="chQty(${r.id},+1)">＋</button>`;
 
   // ── 日/夜 切換 ──
   const shiftHtml=r.noShift?`<div class="shift-placeholder"></div>`
     :`<div class="shift-wrap">
-        <button class="shift-btn${r.shift==='日'?' on-day':''}" onclick="setShift(${r.id},'日')">日</button>
-        <button class="shift-btn${r.shift==='夜'?' on-night':''}" onclick="setShift(${r.id},'夜')">夜</button>
+        <button class="shift-btn${r.shift==='日'?' on-day':''}" tabindex="-1" onclick="setShift(${r.id},'日')">日</button>
+        <button class="shift-btn${r.shift==='夜'?' on-night':''}" tabindex="-1" onclick="setShift(${r.id},'夜')">夜</button>
       </div>`;
 
   // ── 單價顯示 ──
@@ -1571,7 +1619,7 @@ function makeCostRow(r){
       <span id="cement-sub-${r.id}" style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t2);margin-left:auto;">${fmt(calcRowSub(r))}</span>
     </div>`:'' ;
 
-  const moveButtons=`<div class="move-btns"><button class="move-btn" onclick="moveRow(${r.id},-1)" title="上移">▲</button><button class="move-btn" onclick="moveRow(${r.id},1)" title="下移">▼</button></div>`;
+  const moveButtons=`<div class="move-btns"><button class="move-btn" tabindex="-1" onclick="moveRow(${r.id},-1)" title="上移">▲</button><button class="move-btn" tabindex="-1" onclick="moveRow(${r.id},1)" title="下移">▼</button></div>`;
 
   d.setAttribute('draggable','false');
   d.innerHTML=`
@@ -1584,7 +1632,7 @@ function makeCostRow(r){
       <div class="qty-wrap">${r.type==='asphalt'?qH:qH}</div>
       ${(r.type==='marking'||r.type==='asphalt'||r.type==='coldmix'||r.type==='waste'||r.type==='cement')?`<div class="shift-placeholder"></div><div class="price-cell"></div>`:shiftHtml+`<div class="price-cell">${priceLabel}</div>`}
       <div class="sub-cell"><div class="sub-val" id="sv-${r.id}">${fmt(sub)}</div></div>
-      <button class="del-btn" onclick="delCostRow(${r.id})">✕</button>
+      <button class="del-btn" tabindex="-1" onclick="delCostRow(${r.id})">✕</button>
     </div>
     <div class="ot-wrap" style="background:rgba(132,145,176,.04);border-top-color:rgba(132,145,176,.2);padding:5px 8px 6px 14px;gap:6px;">
   <span class="ot-lbl" style="color:var(--t3);flex-shrink:0;">時間</span>
@@ -1607,7 +1655,7 @@ function chQty(id,d){
   const r=findCR(id);if(!r)return;
   r.qty=Math.max(0,r.qty+d);
   const qvEl=document.getElementById('qv-'+id);
-  if(qvEl) qvEl.textContent=r.qty;
+  if(qvEl) qvEl.value=r.qty;
   updateRowDisplay(r);recalc();
 }
 function qvClick(id){
@@ -1664,8 +1712,8 @@ function setMarkingM2(id,v){
   const svEl=document.getElementById('sv-'+id);if(svEl)svEl.textContent=fmt(calcRowSub(r));
   recalc();
 }
-function setNote(id,v){const r=findCR(id);if(r)r.note=v;}
-function setArrivalTime(id,v){const r=findCR(id);if(r)r.arrivalTime=v;}
+function setNote(id,v){const r=findCR(id);if(r){r.note=v;saveDraft();}}
+function setArrivalTime(id,v){const r=findCR(id);if(r){r.arrivalTime=v;saveDraft();}}
 
 function fmtTimeInput(inp,id){
   // 只保留數字
@@ -1784,7 +1832,8 @@ function setAsphaltFreight(id,v){
   updateAsphaltDisplay(r);recalc();
 }
 function updateAsphaltDisplay(r){
-  const gp=(r.grades?.[r.asphaltGrade]?.price)||0;
+  const grade=r.type==='coldmix'?(r.coldmixGrade||'發泡'):(r.asphaltGrade||'再生');
+  const gp=(r.grades?.[grade]?.price)||0;
   const svEl=document.getElementById('sv-'+r.id);if(svEl)svEl.textContent=fmt(calcRowSub(r));
   const pdEl=document.getElementById('pd-'+r.id);if(pdEl)pdEl.textContent='$'+gp.toLocaleString('zh-TW');
   const subEl=document.getElementById('asp-sub-'+r.id);
@@ -1810,7 +1859,7 @@ function updateRowDisplay(r){
   const tkEl=document.getElementById('tks-'+r.id);
   if(tkEl){ const tf=(r.truckTrips||0)+(r.truckCross||0); tkEl.textContent=tf>0?'+'+fmt(tf):''; }
 }
-function delCostRow(id){for(const sec in costRows){const i=costRows[sec].findIndex(r=>r.id===id);if(i!==-1){costRows[sec].splice(i,1);document.getElementById('crow-'+id)?.remove();recalc();return;}}}
+function delCostRow(id){for(const sec in costRows){const i=costRows[sec].findIndex(r=>r.id===id);if(i!==-1){const r=costRows[sec][i];if((r.note||r.arrivalTime||r.overtime>0||r.truckTrips>0||r.truckCross>0)&&!confirm('「'+r.name+'」已填時間／備註／加班／板車，確定移除？'))return;costRows[sec].splice(i,1);document.getElementById('crow-'+id)?.remove();recalc();return;}}}
 
 // ══════════ MOVE ROW (▲▼ 按鈕) ══════════
 function moveRow(id, dir){
@@ -1833,27 +1882,33 @@ function initDragDrop(){} // no-op
 
 
 function findCR(id){for(const sec in costRows){const r=costRows[sec].find(r=>r.id===id);if(r)return r;}}
-function recalc(){
-  let mach=0;
-  ['前置','刨除','鋪設'].forEach(sec=>{const s=costRows[sec].reduce((t,r)=>t+calcRowSub(r),0);document.getElementById('csub-'+sec).textContent=fmt(s);mach+=s;});
-  const other=costRows['其餘'].reduce((t,r)=>t+calcRowSub(r),0);
+function calcTotals(){
+  const sec={}; SECS.forEach(k=>{sec[k]=costRows[k].reduce((t,r)=>t+calcRowSub(r),0);});
   const benDang=parseFloat(document.getElementById('spcost-便當')?.value)||0;
-  document.getElementById('csub-其餘').textContent=fmt(other+benDang);mach+=benDang;
-  document.getElementById('tot-mach').textContent=fmt(mach);
-  document.getElementById('tot-mach-tax').textContent=fmt(mach*1.05);
-  document.getElementById('tot-grand').textContent=fmt(mach*1.05+other);
+  const mach=sec['前置']+sec['刨除']+sec['鋪設']+benDang;
+  const other=sec['其餘'];
+  return {sec,benDang,mach,machTax:mach*1.05,other,grand:mach*1.05+other};
+}
+function recalc(){
+  const t=calcTotals();
+  SECS.forEach(k=>{document.getElementById('csub-'+k).textContent=fmt(k==='其餘'?t.sec[k]+t.benDang:t.sec[k]);});
+  document.getElementById('tot-mach').textContent=fmt(t.mach);
+  document.getElementById('tot-mach-tax').textContent=fmt(t.machTax);
+  document.getElementById('tot-grand').textContent=fmt(t.grand);
+  const hg=document.getElementById('hdr-grand'); if(hg) hg.textContent=fmt(t.grand);
+  saveDraft();
 }
 function resetCost(){
+  if(!confirm('確定重設成本表？目前填寫內容會被預設工項取代。'))return;
+  editingRecId=null; hideEditBanner();
   loadCostDefaults();renderCostAll();
   document.getElementById('spcost-便當').value=6000;
   document.getElementById('spnote-便當').value='41+3+司機人份';
   document.getElementById('spnote-里長').value='';
-  // 清空派案、工區
-  const accent=document.querySelector('#page-cost .info-val.accent');
-  const workarea=document.querySelector('#page-cost .info-val:not(.accent)');
-  if(accent) accent.textContent='';
-  if(workarea) workarea.textContent='';
-  hideEditBanner();showToast('已重設');
+  document.getElementById('infoCase').value='';
+  document.getElementById('infoWorkarea').value='';
+  setTodayDate(); recalc(); saveDraft();
+  showToast('已重設');
 }
 
 // ══════════ INFO HELPERS ══════════
@@ -1896,27 +1951,20 @@ function initMaterialSelect(){
         showToast('✅ 已新增料別：'+name.trim());
       } else { sel.value=sel.options[0].value; }
     }
+    saveDraft();
   });
 }
 function getInfoSnapshot(){
   return {
-    派案:document.querySelector('#page-cost .info-val.accent')?.textContent.trim()||'',
+    派案:document.getElementById('infoCase')?.value.trim()||'',
     日期:document.getElementById('infoDate')?.value.trim()||'',
     星期:document.getElementById('infoWeekday')?.textContent||'',
-    工區:document.querySelector('#page-cost .info-val:not(.accent)')?.textContent.trim()||'',
+    工區:document.getElementById('infoWorkarea')?.value.trim()||'',
     日夜:dayNight,
     料別:document.getElementById('infoMaterial')?.value||'',
   };
 }
-function editInfo(el){
-  if(el.querySelector('input'))return;
-  const prev=el.textContent;
-  const inp=document.createElement('input');inp.type='text';inp.className='info-inp';inp.value=prev;
-  inp.placeholder=el.classList.contains('accent')?'派案名稱':'工區';
-  el.textContent='';el.appendChild(inp);inp.focus();inp.select();
-  inp.addEventListener('blur',()=>{el.textContent=inp.value.trim();});
-  inp.addEventListener('keydown',e=>{if(e.key==='Enter')inp.blur();if(e.key==='Escape'){inp.value=prev;inp.blur();}});
-}
+function editInfo(el){ el.focus&&el.focus(); }
 
 // ══════════ RECORDS ══════════
 let records=[];
@@ -1955,22 +2003,29 @@ function getSnapshot(){
   return snapshot;
 }
 
+function validateBeforeSave(isNew){
+  const info=getInfoSnapshot(); const issues=[];
+  if(!info.派案) issues.push('未填派案');
+  if(!info.工區) issues.push('未填工區');
+  const m=(info.日期||'').match(/^(\d+)[\/\-](\d+)[\/\-](\d+)$/);
+  if(!m) issues.push('日期未填或格式不對（例 115/12/16）');
+  else if(+m[2]<1||+m[2]>12||+m[3]<1||+m[3]>31) issues.push('日期不正確：'+info.日期);
+  const zero=[];
+  SECS.forEach(sec=>costRows[sec].forEach(r=>{ if((r.qty||0)>0 && calcRowSub(r)===0 && !(r.type==='marking'&&r.markingMode==='none')) zero.push(r.name); }));
+  if(zero.length) issues.push('以下工項金額為 $0（可能未設單價）：'+[...new Set(zero)].join('、'));
+  if(isNew && info.派案 && records.some(r=>r.派案===info.派案&&r.工區===info.工區&&r.日期===info.日期&&r.日夜===info.日夜))
+    issues.push('已有相同派案／工區／日期／日夜的紀錄，可能重複儲存');
+  if(issues.length) return confirm(issues.join('\n')+'\n\n確定仍要儲存？');
+  return true;
+}
 function saveRecord(){
-  // 如果目前是編輯模式，直接覆蓋原筆資料
-  if(editingRecId !== null) {
-    updateRecord();
-    return;
-  }
-  hideEditBanner();
-
+  if(editingRecId !== null) { updateRecord(); return; }
+  if(!validateBeforeSave(true)) return;
   const info=getInfoSnapshot();
   const snapshot=getSnapshot();
-  const benDang=parseFloat(document.getElementById('spcost-便當')?.value)||0;
-  const spSnap={便當:{cost:benDang,note:document.getElementById('spnote-便當')?.value||''},錄影:{},里長:{note:document.getElementById('spnote-里長')?.value||''}};
-  const other=costRows['其餘'].reduce((t,r)=>t+calcRowSub(r),0);
-  const mach=['前置','刨除','鋪設'].reduce((t,sec)=>t+costRows[sec].reduce((s,r)=>s+(r.fixed?r.price:r.qty*r.price),0),0)+benDang;
-  const rec={id:Date.now(),...info,rows:snapshot,sp:spSnap,mach,machTax:mach*1.05,grand:mach*1.05+other,savedAt:new Date().toLocaleString('zh-TW',{hour12:false})};
-  // rec-item checked state (per row per rec, default all false)
+  const t=calcTotals();
+  const spSnap={便當:{cost:t.benDang,note:document.getElementById('spnote-便當')?.value||''},錄影:{},里長:{note:document.getElementById('spnote-里長')?.value||''}};
+  const rec={id:Date.now(),...info,rows:snapshot,sp:spSnap,mach:t.mach,machTax:t.machTax,grand:t.grand,savedAt:new Date().toLocaleString('zh-TW',{hour12:false})};
   rec.recChecked={};
   SECS.forEach(sec=>rec.rows[sec].forEach((r,i)=>{rec.recChecked[sec+i]=false;}));
   rec.spChecked={便當:false,錄影:false,里長:false};
@@ -1978,14 +2033,20 @@ function saveRecord(){
   try{
     localStorage.setItem(REC_KEY,JSON.stringify(records));
     fbSaveRecord(rec);
-    renderRecords();showToast('✅ 已儲存','ok');
-    // 自動遞增派案號
-    const caseEl=document.querySelector('#page-cost .info-val.accent');
-    if(caseEl && caseEl.textContent) {
-      const next = autoIncrementCase(caseEl.textContent);
-      if(next !== caseEl.textContent) caseEl.textContent = next;
-    }
+    renderRecords();
+    // 存完直接進入編輯模式：繼續改、再按儲存就是更新同一筆，不會變成新的一筆
+    editingRecId=rec.id; showEditBanner(); saveDraft();
+    showToast('✅ 已儲存，可繼續修改再儲存','ok');
   }catch(e){showToast('⚠️ 儲存失敗','err');}
+}
+function saveAsNew(){
+  // 結束目前編輯綁定，下一次儲存建立新的一筆（表單內容保留）
+  editingRecId=null; hideEditBanner(); saveDraft();
+  showToast('已切換為新的一筆，按儲存將建立新紀錄');
+}
+function endEdit(){
+  editingRecId=null; hideEditBanner(); saveDraft();
+  showToast('已結束編輯');
 }
 
 function deleteRecord(id){
@@ -2052,6 +2113,7 @@ function saveTpl(){
   showToast('✅ 範本已儲存：'+name,'ok');
 }
 function applyTpl(idx){
+  if(!confirm('套用範本會取代目前成本表工項，確定？'))return;
   loadTemplates();
   const tpl=templates[idx];if(!tpl)return;
   costRows={前置:[],刨除:[],鋪設:[],其餘:[]};uid=Date.now();
@@ -2060,11 +2122,14 @@ function applyTpl(idx){
       costRows[sec].push({...deepCopy(r),id:uid++,shift:dayNight,overtime:0,truckTrips:0,truckCross:0,note:''});
     });
   });
+  refreshRowPricesFromDB(costRows);
+  editingRecId=null; hideEditBanner();
   renderCostAll();
   closeTplPanel();
   showToast('✅ 已套用範本：'+tpl.name,'ok');
 }
 function deleteTpl(idx){
+  if(!confirm('確定刪除這個範本？'))return;
   loadTemplates();
   templates.splice(idx,1);
   saveTemplates();
@@ -2075,6 +2140,8 @@ function deleteTpl(idx){
 // ══════════ E: 複製紀錄 ══════════
 function copyRecord(id){
   const rec=records.find(r=>r.id===id);if(!rec)return;
+  const curCase=document.getElementById('infoCase')?.value.trim(), curArea=document.getElementById('infoWorkarea')?.value.trim();
+  if((editingRecId!==null||curCase||curArea) && !confirm('複製會覆蓋目前成本表內容，確定？'))return;
   costRows={前置:[],刨除:[],鋪設:[],其餘:[]};uid=Date.now();
   SECS.forEach(sec=>{
     (rec.rows[sec]||[]).forEach(r=>{
@@ -2090,14 +2157,14 @@ function copyRecord(id){
     });
   });
   // 清空工區和日期，保留派案
-  const workarea=document.querySelector('#page-cost .info-val:not(.accent)');
-  if(workarea) workarea.textContent='';
+  const workarea=document.getElementById('infoWorkarea');
+  if(workarea) workarea.value='';
   const dateEl=document.getElementById('infoDate');
   if(dateEl){dateEl.value='';document.getElementById('infoWeekday').textContent='';}
   document.getElementById('spcost-便當').value=6000;
   document.getElementById('spnote-便當').value='';
   document.getElementById('spnote-里長').value='';
-  hideEditBanner();
+  editingRecId=null; hideEditBanner();
   renderCostAll();
   switchTab('cost');
   showToast('已複製工項，請填寫日期和工區');
@@ -2117,6 +2184,7 @@ function toggleRecItemChk(recId, key) {
     rec.recChecked[key]=!rec.recChecked[key];
   }
   localStorage.setItem(REC_KEY,JSON.stringify(records));
+  fbSaveRecord(rec); // 打勾也要同步雲端，換電腦才看得到
   // re-render just the chk element
   const chkEl=document.getElementById('ri-chk-'+recId+'-'+key);
   const isOn=key.startsWith('sp-')?rec.spChecked[key.slice(3)]:rec.recChecked[key];
@@ -2161,6 +2229,10 @@ function recAsphaltTons(rec){
 
 function renderRecords(){
   const list=document.getElementById('recList'),empty=document.getElementById('recEmpty'),actions=document.getElementById('recActions');
+  const esc=v=>String(v).replace(/"/g,'&quot;');
+  const cl=document.getElementById('caseList'), wl=document.getElementById('workareaList');
+  if(cl) cl.innerHTML=[...new Set(records.map(r=>r.派案).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');
+  if(wl) wl.innerHTML=[...new Set(records.map(r=>r.工區).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join('');
   document.getElementById('recCount').textContent=records.length+' 筆';
   // update storage usage on badge
   const _used=getStorageUsage();const _pct=Math.min(100,(_used/(5*1024*1024)*100)).toFixed(1);
@@ -2199,6 +2271,8 @@ function renderRecords(){
           <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0;margin-left:10px;">
             <div class="rec-total">${fmt(safeGrand(rec))}</div>
             <div style="display:flex;gap:5px;">
+              <button class="rec-btn edit" style="padding:4px 8px;" onclick="event.stopPropagation();openRecEdit(${rec.id})">✏️ 編輯</button>
+              <button class="rec-btn" style="padding:4px 8px;" onclick="event.stopPropagation();copyRecord(${rec.id})">📋 複製</button>
               <button class="rec-btn" style="padding:4px 8px;font-size:14px;" onclick="event.stopPropagation();printRecord(${rec.id})">🖨️</button>
               <button class="rec-btn del" style="padding:4px 8px;font-size:14px;" onclick="event.stopPropagation();deleteRecord(${rec.id})">🗑️</button>
             </div>
@@ -2251,6 +2325,8 @@ function renderRecords(){
                   <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0;margin-left:8px;">
                     <div class="rec-total" style="font-size:15px;">${fmt(safeGrand(rec))}</div>
                     <div style="display:flex;gap:4px;">
+                      <button class="rec-btn edit" style="padding:3px 7px;" onclick="event.stopPropagation();openRecEdit(${rec.id})">✏️ 編輯</button>
+                      <button class="rec-btn" style="padding:3px 7px;" onclick="event.stopPropagation();copyRecord(${rec.id})">📋 複製</button>
                       <button class="rec-btn" style="padding:3px 7px;font-size:13px;" onclick="event.stopPropagation();printRecord(${rec.id})">🖨️</button>
                       <button class="rec-btn del" style="padding:3px 7px;font-size:13px;" onclick="event.stopPropagation();deleteRecord(${rec.id})">🗑️</button>
                     </div>
@@ -2309,9 +2385,8 @@ let editingRecId=null;
 function openRecEdit(id){
   const rec=records.find(r=>r.id===id);if(!rec)return;
   editingRecId=id;
-  document.querySelector('#page-cost .info-val.accent').textContent=rec.派案||'';
-  const infoVals=[...document.querySelectorAll('#page-cost .info-val:not(.accent)')];
-  if(infoVals[0])infoVals[0].textContent=rec.工區||'';
+  document.getElementById('infoCase').value=rec.派案||'';
+  document.getElementById('infoWorkarea').value=rec.工區||'';
   const dateEl=document.getElementById('infoDate');if(dateEl){dateEl.value=rec.日期||'';onDateInput();}
   setDayNight(rec.日夜||'日');
   const matSel=document.getElementById('infoMaterial');
@@ -2351,12 +2426,13 @@ function openRecEdit(id){
   const benEl=document.getElementById('spcost-便當');if(benEl)benEl.value=rec.sp?.便當?.cost||0;
   const benNoteEl=document.getElementById('spnote-便當');if(benNoteEl)benNoteEl.value=rec.sp?.便當?.note||'';
   const liEl=document.getElementById('spnote-里長');if(liEl)liEl.value=rec.sp?.里長?.note||'';
-  recalc();showEditBanner();switchTab('cost');showToast('已載入紀錄，修改後點更新儲存','ok');
+  recalc();showEditBanner();saveDraft();switchTab('cost');showToast('已載入紀錄，修改後點更新儲存','ok');
 }
 function showEditBanner(){
   const slot=document.getElementById('editBannerSlot');
-  slot.innerHTML=`<div class="edit-banner"><span class="edit-banner-txt">✏️ 編輯模式</span></div>`;
-  // 把更新儲存加到底部按鈕列
+  const rec=records.find(r=>r.id===editingRecId);
+  const label=rec?[rec.派案,rec.工區,rec.日期].filter(Boolean).join(' · '):'';
+  slot.innerHTML=`<div class="edit-banner"><span class="edit-banner-txt">✏️ 編輯中${label?'：'+label:''}（儲存後可繼續修改、重複儲存）</span><span class="edit-banner-btns"><button class="edit-banner-btn" onclick="saveAsNew()">另存新筆</button><button class="edit-banner-btn" onclick="endEdit()">結束編輯</button></span></div>`;
   const bar=document.querySelector('#page-cost .cost-bar');
   if(bar&&!document.getElementById('updateRecBtn')){
     const btn=document.createElement('button');
@@ -2368,36 +2444,42 @@ function showEditBanner(){
     btn.onclick=updateRecord;
     bar.appendChild(btn);
   }
+  const hb=document.getElementById('hdrSaveBtn'); if(hb) hb.textContent='✅ 更新儲存';
 }
 function hideEditBanner(){
   document.getElementById('editBannerSlot').innerHTML='';
   document.getElementById('updateRecBtn')?.remove();
-  editingRecId=null;
+  const hb=document.getElementById('hdrSaveBtn'); if(hb) hb.textContent='🗂️ 儲存';
+  // 注意：不在這裡清 editingRecId，由呼叫端決定，避免存完就被踢出編輯模式
 }
 function updateRecord(){
   if(editingRecId===null)return;
   const idx=records.findIndex(r=>r.id===editingRecId);if(idx===-1)return;
+  if(!validateBeforeSave(false)) return;
   const info=getInfoSnapshot();const snapshot=getSnapshot();
-  const benDang=parseFloat(document.getElementById('spcost-便當')?.value)||0;
-  const spSnap={便當:{cost:benDang,note:document.getElementById('spnote-便當')?.value||''},錄影:{},里長:{note:document.getElementById('spnote-里長')?.value||''}};
-  const other=costRows['其餘'].reduce((t,r)=>t+calcRowSub(r),0);
-  const mach=['前置','刨除','鋪設'].reduce((t,sec)=>t+costRows[sec].reduce((s,r)=>s+(r.fixed?r.price:r.qty*r.price),0),0)+benDang;
-  // preserve recChecked/spChecked
+  const t=calcTotals();
+  const spSnap={便當:{cost:t.benDang,note:document.getElementById('spnote-便當')?.value||''},錄影:{},里長:{note:document.getElementById('spnote-里長')?.value||''}};
   const oldRec=records[idx];
-  records[idx]={...oldRec,...info,rows:snapshot,sp:spSnap,mach,machTax:mach*1.05,grand:mach*1.05+other,updatedAt:new Date().toLocaleString('zh-TW',{hour12:false})};
-  localStorage.setItem(REC_KEY,JSON.stringify(records));
+  records[idx]={...oldRec,...info,rows:snapshot,sp:spSnap,mach:t.mach,machTax:t.machTax,grand:t.grand,updatedAt:new Date().toLocaleString('zh-TW',{hour12:false})};
+  try{ localStorage.setItem(REC_KEY,JSON.stringify(records)); }catch(e){ showToast('⚠️ 儲存失敗','err'); return; }
   fbSaveRecord(records[idx]);
-  hideEditBanner();showToast('✅ 紀錄已更新','ok');
+  renderRecords(); showEditBanner(); saveDraft();
+  showToast('✅ 已更新，可繼續修改再儲存','ok');
 }
 
 // ══════════ PICKER ══════════
+function filterPicker(){
+  const q=(document.getElementById('pkSearch')?.value||'').trim().toLowerCase();
+  document.querySelectorAll('#pkList .pk-item').forEach(el=>{ el.style.display=(!q||(el.dataset.name||'').includes(q))?'':'none'; });
+}
 function openPicker(sec){
   curSec=sec;document.getElementById('pkTitle').textContent='新增 '+sec+' 機具';
+  const ps=document.getElementById('pkSearch'); if(ps) ps.value='';
   const list=document.getElementById('pkList');list.innerHTML='';
   const active=new Set(costRows[sec].map(r=>r.name));
   (costDB[sec]||[]).forEach(item=>{
     const on=active.has(item.name);
-    const d=document.createElement('div');d.className='pk-item';
+    const d=document.createElement('div');d.className='pk-item';d.dataset.name=item.name.toLowerCase();
     const dp=item.price||item.priceDay||0;
     let meta=item.unit;
     if(item.fixed) meta+=' · 固定';
@@ -2408,7 +2490,7 @@ function openPicker(sec){
     else if(item.type==='marking') meta+=' · 半天/一天';
     else if(item.type==='worker') meta+=' · 出車+人員';
     else if(item.type==='oilcar') meta+=' · 出車+乳化';
-    else meta+=' · $'+dp.toLocaleString('zh-TW');
+    else meta+=' · ☀️$'+(item.priceDay||dp).toLocaleString('zh-TW')+' 🌙$'+(item.priceNight||dp).toLocaleString('zh-TW');
     const priceDisp=item.fixed?'固定':(item.type?'特殊':'$'+dp.toLocaleString('zh-TW'));
     d.innerHTML=`<div class="pk-item-l"><div class="p-chk${on?' on':''}">${on?'✓':''}</div><div><div class="p-name">${item.name}</div><div class="p-meta">${meta}</div></div></div><div class="p-price">${priceDisp}</div>`;
     d.addEventListener('click',()=>pkToggle(sec,item,d.querySelector('.p-chk')));
@@ -2416,6 +2498,7 @@ function openPicker(sec){
   });
   if(!(costDB[sec]||[]).length)list.innerHTML='<div style="padding:20px;text-align:center;color:var(--t3);font-size:13px;">請先在「單價管理」頁面新增機具</div>';
   document.getElementById('overlay').classList.add('show');
+  setTimeout(()=>document.getElementById('pkSearch')?.focus(),60);
 }
 function pkToggle(sec,item,chk){
   const idx=costRows[sec].findIndex(r=>r.name===item.name);
@@ -2440,7 +2523,9 @@ function pkToggle(sec,item,chk){
     });
     renderCostSec(sec);chk.classList.add('on');chk.textContent='✓';showToast('✅ 已加入 '+item.name);
   } else {
-    const rid=costRows[sec][idx].id;costRows[sec].splice(idx,1);document.getElementById('crow-'+rid)?.remove();
+    const cur=costRows[sec][idx];
+    if((cur.qty!==1||cur.note||cur.arrivalTime||cur.overtime>0||cur.truckTrips>0||cur.truckCross>0)&&!confirm('「'+item.name+'」已填數量／時間／備註，確定從成本表移除？'))return;
+    const rid=cur.id;costRows[sec].splice(idx,1);document.getElementById('crow-'+rid)?.remove();
     chk.classList.remove('on');chk.textContent='';showToast('已移除 '+item.name);
   }
   expandSec('cost',sec);recalc();
@@ -2454,9 +2539,7 @@ async function exportExcel(){
   showToast('正在產生 Excel…');
   const info=getInfoSnapshot();
   const benDang=parseFloat(document.getElementById('spcost-便當')?.value)||0;
-  const sub其餘V=costRows['其餘'].reduce((t,r)=>t+calcRowSub(r),0);
-  const mach=['前置','刨除','鋪設'].reduce((t,sec)=>t+costRows[sec].reduce((s,r)=>s+(r.fixed?r.price:r.qty*r.price),0),0)+benDang;
-  const grand=mach*1.05+sub其餘V;
+  const _t=calcTotals(); const mach=_t.mach; const grand=_t.grand;
   const snap=getSnapshot();
   const spSnap={便當:{cost:benDang,note:document.getElementById('spnote-便當')?.value||''},錄影:{},里長:{note:document.getElementById('spnote-里長')?.value||''}};
   const fakeRec={...info,rows:snap,sp:spSnap,mach,machTax:mach*1.05,grand};
@@ -2484,7 +2567,7 @@ async function buildExcel(rec){
     ws.getRow(r).height=20;r++;
   });r++;
   SECS.forEach(sec=>{
-    const sub=(rec.rows[sec]||[]).reduce((t,row)=>t+row.sub,0)+(sec==='其餘'?(rec.sp?.便當?.cost||0):0);
+    const sub=(rec.rows[sec]||[]).reduce((t,row)=>t+calcStoredSub(row),0)+(sec==='其餘'?(rec.sp?.便當?.cost||0):0);
     ws.mergeCells(r,1,r,4);
     const sh=ws.getCell(r,1);sh.value='  '+sec;sh.font={name:'Noto Sans TC',bold:true,color:{argb:TC[sec]},size:12};sh.fill={type:'pattern',pattern:'solid',fgColor:{argb:TB[sec]}};sh.alignment=a('left');sh.border=bdr();
     const sv=ws.getCell(r,5);sv.value=sub;sv.numFmt='"$"#,##0';sv.font={name:'Courier New',bold:true,color:{argb:'FFe07b00'},size:12};sv.fill={type:'pattern',pattern:'solid',fgColor:{argb:TB[sec]}};sv.alignment=a('right');sv.border=bdr();
@@ -2492,7 +2575,8 @@ async function buildExcel(rec){
     const hr=ws.getRow(r);['機具項目','單位','數量','單價','小計'].forEach((h,i)=>{const c=hr.getCell(i+1);c.value=h;c.font={name:'Noto Sans TC',bold:true,color:{argb:'FF8491b0'},size:9};c.fill={type:'pattern',pattern:'solid',fgColor:W.hdr};c.alignment=a('center');c.border=bdr();});hr.height=18;r++;
     (rec.rows[sec]||[]).forEach((row,idx)=>{
       const fill={type:'pattern',pattern:'solid',fgColor:idx%2===0?W.row0:W.row1};const wr=ws.getRow(r);
-      [[1,row.name,'FF1a2035',a('left')],[2,row.unit,'FF8491b0',a('center')],[3,row.qty,'FF1a2035',a('center')],[4,row.price||0,'FF2563eb',a('right')],[5,row.sub,'FF2563eb',a('right')]].forEach(([col,val,clr,al])=>{const c=wr.getCell(col);c.value=val;if(col>=4)c.numFmt='"$"#,##0';if(col===3)c.numFmt='#,##0';c.font={name:col>=3?'Courier New':'Noto Sans TC',bold:true,color:{argb:clr},size:11};c.fill=fill;c.alignment=al;c.border=bdr();});wr.height=20;r++;
+      const extra=[row.arrivalTime,row.note,row.overtime>0?'加班'+row.overtime+'h':'',(row.truckTrips||0)+(row.truckCross||0)>0?'板車$'+((row.truckTrips||0)+(row.truckCross||0)):''].filter(Boolean).join(' ');
+      [[1,row.name+(extra?'（'+extra+'）':''),'FF1a2035',a('left')],[2,row.unit,'FF8491b0',a('center')],[3,row.qty,'FF1a2035',a('center')],[4,rowUnitPriceNum(row),'FF2563eb',a('right')],[5,calcStoredSub(row),'FF2563eb',a('right')]].forEach(([col,val,clr,al])=>{const c=wr.getCell(col);c.value=val;if(col>=4)c.numFmt='"$"#,##0';if(col===3)c.numFmt='#,##0';c.font={name:col>=3?'Courier New':'Noto Sans TC',bold:true,color:{argb:clr},size:11};c.fill=fill;c.alignment=al;c.border=bdr();});wr.height=20;r++;
     });
     if(sec==='其餘'){
       const spList=[{name:'便當',note:rec.sp?.便當?.note,cost:rec.sp?.便當?.cost},{name:'錄影'},{name:'里長',note:rec.sp?.里長?.note}];
@@ -2522,18 +2606,39 @@ async function buildExcel(rec){
   const url=URL.createObjectURL(blob);const a2=document.createElement('a');a2.href=url;a2.download=fname;a2.click();URL.revokeObjectURL(url);showToast('✅ 已匯出 '+fname,'ok');
 }
 
+function exportBackup(){
+  const data={exportedAt:new Date().toISOString(),records,priceDB,templates,deletedDefaults};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');
+  const d=new Date();const pad=n=>String(n).padStart(2,'0');
+  a.href=url;a.download=`機具成本備份_${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}.json`;a.click();
+  URL.revokeObjectURL(url);showToast('✅ 已下載備份 JSON','ok');
+}
+
 // ══════════ TAB & LAYOUT ══════════
 let currentTab='rec';
+const tabScroll={};
+let collapsedSecs=[];
+try{ collapsedSecs=JSON.parse(localStorage.getItem('cost_collapsed_secs')||'[]'); }catch(e){ collapsedSecs=[]; }
+function saveCollapsed(){ try{localStorage.setItem('cost_collapsed_secs',JSON.stringify(collapsedSecs));}catch(e){} }
 function switchTab(tab){
+  tabScroll[currentTab]=window.scrollY;
   ['rec','cost','stats','db'].forEach(t=>{
     document.getElementById('page-'+t)?.classList.toggle('active',t===tab);
     document.getElementById('tab-'+t)?.classList.toggle('active',t===tab);
   });
   currentTab=tab;updateIndicator();
+  try{localStorage.setItem('cost_last_tab',tab);}catch(e){}
   if(tab==='cost'&&!dbDirty){loadCostDB();renderCostAll();}
   if(tab==='rec'){renderRecords();}
   if(tab==='stats'){renderStats();}
-  setTimeout(()=>{if(tab==='cost'||tab==='db'){const px=tab==='cost'?'cbody-':'dbody-';SECS.forEach(sec=>{const b=document.getElementById(px+sec);if(b)b.style.maxHeight=b.scrollHeight+400+'px';});}},50);
+  setTimeout(()=>{
+    if(tab==='cost'||tab==='db'){const px=tab==='cost'?'cbody-':'dbody-',tx=tab==='cost'?'ctog-':'dtog-';
+      SECS.forEach(sec=>{const b=document.getElementById(px+sec),tog=document.getElementById(tx+sec);if(!b)return;
+        if(collapsedSecs.includes(tab+'-'+sec)){b.style.maxHeight='0px';tog?.classList.remove('open');}
+        else{b.style.maxHeight=b.scrollHeight+400+'px';tog?.classList.add('open');}});}
+    window.scrollTo(0,tabScroll[tab]||0);
+  },50);
 }
 function updateIndicator(){
   const bar=document.getElementById('tabbar'),ind=document.getElementById('tabInd');
@@ -2543,50 +2648,30 @@ function updateIndicator(){
 function toggleSec(page,sec){
   const px=page==='cost'?'cbody-':'dbody-',tx=page==='cost'?'ctog-':'dtog-';
   const body=document.getElementById(px+sec),tog=document.getElementById(tx+sec);if(!body)return;
-  if(body.style.maxHeight&&body.style.maxHeight!=='0px'){body.style.maxHeight='0px';tog.classList.remove('open');}
-  else{body.style.maxHeight=body.scrollHeight+400+'px';tog.classList.add('open');}
+  const key=page+'-'+sec;
+  if(body.style.maxHeight&&body.style.maxHeight!=='0px'){body.style.maxHeight='0px';tog.classList.remove('open');if(!collapsedSecs.includes(key))collapsedSecs.push(key);}
+  else{body.style.maxHeight=body.scrollHeight+400+'px';tog.classList.add('open');collapsedSecs=collapsedSecs.filter(k=>k!==key);}
+  saveCollapsed();
 }
-function expandSec(page,sec){const b=document.getElementById((page==='cost'?'cbody-':'dbody-')+sec);if(b&&b.style.maxHeight!=='0px')b.style.maxHeight=b.scrollHeight+400+'px';}
-function fmt(n){return '$'+Math.round(n).toLocaleString('zh-TW');}
-function deepCopy(o){return JSON.parse(JSON.stringify(o));}
-function showToast(msg,type=''){
-  const t=document.getElementById('toast');t.textContent=msg;t.className='toast'+(type?' '+type:'');t.classList.add('show');
-  setTimeout(()=>t.classList.remove('show'),2400);
+function expandSec(page,sec){
+  const b=document.getElementById((page==='cost'?'cbody-':'dbody-')+sec);
+  const tog=document.getElementById((page==='cost'?'ctog-':'dtog-')+sec);
+  if(!b)return;
+  if(collapsedSecs.includes(page+'-'+sec)){b.style.maxHeight='0px';tog?.classList.remove('open');}
+  else if(b.style.maxHeight!=='0px'){b.style.maxHeight=b.scrollHeight+400+'px';tog?.classList.add('open');}
 }
 
 // ══════════ PRINT ══════════
 // 從已儲存的 row 資料重算小計（避免舊資料 sub 是 NaN）
-function calcStoredSub(row){
-  const price = row.noShift?(row.priceDay||0):(row.shift==='夜'?(row.priceNight||row.priceDay||0):(row.priceDay||0));
-  if(row.type==='asphalt'){
-    const gp=(row.grades?.[row.asphaltGrade]?.price)||0;
-    return (row.qty||0)*(gp+(row.asphaltFreight||0));
-  }
-  if(row.type==='coldmix'){
-    const gp=(row.grades?.[row.coldmixGrade]?.price)||0;
-    return (row.qty||0)*(gp+(row.asphaltFreight||0));
-  }
-  if(row.type==='waste'){
-    return (row.qty||0)*(row.pricePerM3||0)+(row.truckCount||0)*(row.freightPerTruck||0);
-  }
-  if(row.type==='cement'){
-    const gp=(row.grades?.[row.cementGrade]?.price)||0;
-    return (row.qty||0)*gp+(row.truckCount||0)*(row.freightPerTruck||0)+(row.overtimeFixed||0);
-  }
-  if(row.type==='marking'){
-    if(!row.markingMode||row.markingMode==='none') return 0;
-    const base=row.markingMode==='fullDay'?(row.priceFullDay||0):(row.priceHalfDay||0);
-    return base+(row.markingM2||0)*(row.pricePerM2||0);
-  }
-  if(row.type==='worker'){
-    return (row.truckFee||0)+(row.qty||0)*price+(row.overtime>0?(row.qty||0)*(price/8)*row.overtime:0);
-  }
-  if(row.type==='oilcar'){
-    return price+(row.qty||0)*(row.priceEmulsion||0);
-  }
-  if(row.fixed) return price;
-  const sub=(row.qty||0)*price+(!row.noShift&&row.overtime>0?(row.qty||0)*(price/8)*row.overtime:0);
-  return sub+(row.truckTrips||0)+(row.truckCross||0);
+function calcStoredSub(row){ return calcRowSub(row); }
+function rowUnitPriceNum(row){
+  const price=row.noShift?(row.priceDay||0):(row.shift==='夜'?(row.priceNight||row.priceDay||0):(row.priceDay||0));
+  if(row.type==='asphalt') return ((row.grades?.[row.asphaltGrade]?.price)||0)+(row.asphaltFreight||0);
+  if(row.type==='coldmix') return ((row.grades?.[row.coldmixGrade]?.price)||0)+(row.asphaltFreight||0);
+  if(row.type==='waste') return row.pricePerM3||0;
+  if(row.type==='cement') return (row.grades?.[row.cementGrade]?.price)||0;
+  if(row.type==='marking') return row.markingMode==='fullDay'?(row.priceFullDay||0):(row.priceHalfDay||0);
+  return price;
 }
 
 function printRecord(id) {
@@ -2653,7 +2738,7 @@ function printRecord(id) {
         <td>${row.arrivalTime?`<span style="color:#2563eb;font-size:12px;font-weight:700;">[${row.arrivalTime}] </span>`:''}${nameCell}${extraStr}</td>
         <td class="c">${row.unit}</td>
         <td class="c">${(row.qty||0).toLocaleString('zh-TW')}</td>
-        <td class="num">${row.fixed?'固定':(row.type==='asphalt'?'$'+((row.grades?.[row.asphaltGrade]?.price)||0).toLocaleString('zh-TW')+(row.asphaltFreight>0?'+$'+row.asphaltFreight:''):(row.type==='coldmix'?'$'+((row.grades?.[row.coldmixGrade]?.price)||0).toLocaleString('zh-TW')+(row.asphaltFreight>0?'+$'+row.asphaltFreight:''):('$'+(row.priceDay||0).toLocaleString('zh-TW'))))}</td>
+        <td class="num">${row.fixed?'固定':'$'+rowUnitPriceNum(row).toLocaleString('zh-TW')}</td>
         <td class="num">$${Math.round(rowSub).toLocaleString('zh-TW')}</td>
       </tr>`;
     });
@@ -2805,7 +2890,7 @@ function printSelectedRecs(recs){
           <td>${row.arrivalTime?`<span style="color:#2563eb;font-size:12px;font-weight:700;">[${row.arrivalTime}] </span>`:''}${nameCell}${extraStr}</td>
           <td class="c">${row.unit}</td>
           <td class="c">${(row.qty||0).toLocaleString('zh-TW')}</td>
-          <td class="num">${row.fixed?'固定':(row.type==='asphalt'?'$'+((row.grades?.[row.asphaltGrade]?.price)||0).toLocaleString('zh-TW')+(row.asphaltFreight>0?'+$'+row.asphaltFreight:''):(row.type==='coldmix'?'$'+((row.grades?.[row.coldmixGrade]?.price)||0).toLocaleString('zh-TW')+(row.asphaltFreight>0?'+$'+row.asphaltFreight:''):('$'+(row.priceDay||0).toLocaleString('zh-TW'))))}</td>
+          <td class="num">${row.fixed?'固定':'$'+rowUnitPriceNum(row).toLocaleString('zh-TW')}</td>
           <td class="num">$${Math.round(rowSub).toLocaleString('zh-TW')}</td>
         </tr>`;
       });
@@ -2913,16 +2998,86 @@ function doMoveCase(targetCase){
   showToast(`✅ 已移動到「${targetCase}」`,'ok');
 }
 
+// ══════════ 草稿自動存檔（重新整理不遺失） ══════════
+let draftReady=false, draftTimer=null;
+function saveDraft(){
+  if(!draftReady) return;
+  clearTimeout(draftTimer);
+  draftTimer=setTimeout(()=>{
+    try{
+      localStorage.setItem('cost_draft_v1',JSON.stringify({
+        info:getInfoSnapshot(), rows:costRows, dayNight, editingRecId,
+        sp:{benCost:document.getElementById('spcost-便當')?.value||'6000',
+            benNote:document.getElementById('spnote-便當')?.value||'',
+            liNote:document.getElementById('spnote-里長')?.value||''},
+        savedAt:Date.now()
+      }));
+    }catch(e){}
+  },250);
+}
+function restoreDraft(){
+  let d=null;
+  try{ d=JSON.parse(localStorage.getItem('cost_draft_v1')||'null'); }catch(e){}
+  if(!d||!d.rows||!SECS.every(sec=>Array.isArray(d.rows[sec]))) return false;
+  costRows=d.rows;
+  let maxId=0; SECS.forEach(sec=>costRows[sec].forEach(r=>{ if(r.id>maxId)maxId=r.id; }));
+  uid=maxId+1;
+  const info=d.info||{};
+  document.getElementById('infoCase').value=info.派案||'';
+  document.getElementById('infoWorkarea').value=info.工區||'';
+  const dateEl=document.getElementById('infoDate'); dateEl.value=info.日期||''; onDateInput();
+  dayNight=info.日夜||d.dayNight||'日';
+  document.getElementById('btn-日').classList.toggle('active',dayNight==='日');
+  document.getElementById('btn-夜').classList.toggle('active',dayNight==='夜');
+  const matSel=document.getElementById('infoMaterial');
+  if(info.料別){
+    if(![...matSel.options].some(o=>o.value===info.料別)){
+      const opt=document.createElement('option');opt.value=info.料別;opt.textContent=info.料別;
+      matSel.insertBefore(opt,matSel.querySelector('[value="__custom__"]'));
+    }
+    matSel.value=info.料別;
+  }
+  if(d.sp){
+    document.getElementById('spcost-便當').value=d.sp.benCost??6000;
+    document.getElementById('spnote-便當').value=d.sp.benNote||'';
+    document.getElementById('spnote-里長').value=d.sp.liNote||'';
+  }
+  editingRecId=(d.editingRecId!=null && records.some(r=>r.id===d.editingRecId))?d.editingRecId:null;
+  return true;
+}
+
 // ══════════ INIT ══════════
-loadPriceDB();loadCostDB();loadCostDefaults();loadRecords();loadTemplates();
+loadPriceDB();loadCostDB();loadRecords();loadTemplates();
+const restoredDraft=restoreDraft();
+if(!restoredDraft) loadCostDefaults();
 renderCostAll();renderDbAll();renderRecords();updateDbStatusBadge();
-initMaterialSelect();setTodayDate();
-renderStats(); // init stats month label
+initMaterialSelect(); if(!restoredDraft) setTodayDate();
+renderStats();
 document.getElementById('spcost-便當')?.addEventListener('input',recalc);
-setTimeout(()=>{
-  SECS.forEach(sec=>{['cbody-','dbody-'].forEach(p=>{const b=document.getElementById(p+sec);if(b)b.style.maxHeight=b.scrollHeight+400+'px';});});
-  updateIndicator();
-},130);
+document.getElementById('spnote-便當')?.addEventListener('input',saveDraft);
+document.getElementById('spnote-里長')?.addEventListener('input',saveDraft);
+draftReady=true;
+if(restoredDraft){
+  if(editingRecId!==null) showEditBanner();
+  setTimeout(()=>showToast('已還原上次的成本表（草稿自動存檔）'),400);
+}
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
+    e.preventDefault();
+    if(currentTab==='cost') saveRecord();
+    else if(currentTab==='db') dbSave();
+  }
+  if(e.key==='Escape'){
+    closePicker(); closeBatchPrint(); closeEditCase(); closeMoveCasePanel(); closeTplPanel();
+    document.getElementById('time-popover')?.remove();
+  }
+});
+window.addEventListener('beforeunload',e=>{
+  if(dbDirty){ e.preventDefault(); e.returnValue='單價管理有未儲存的修改'; }
+});
+const lastTab=localStorage.getItem('cost_last_tab');
+switchTab(['rec','cost','stats','db'].includes(lastTab)?lastTab:'cost');
+setTimeout(updateIndicator,130);
 window.addEventListener('resize',updateIndicator);
 // init Firebase (uses your config above)
 initFirebase();
